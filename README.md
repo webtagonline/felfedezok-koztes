@@ -1,0 +1,68 @@
+# Felfedezők köztes rendszer
+
+A felfedezok.hu és az explorersshop.hu túráinak, jelentkezéseinek, résztvevőinek és pénzügyeinek
+közös nyilvántartása. Laravel 13 + Filament 5 + MySQL.
+
+- **Irodai felület** (`/`): túrák telítettsége, résztvevők listája, naptár, teendők, befizetések,
+  kézi bevételek és kiadások, csapatépítők, beállítások.
+- **Túravezetői felület** (`/tv`): a túravezető saját túrái, résztvevők adatlappal, jelenlét.
+- Később: híd-bővítmény a webshopokhoz (`bridge/`), egyszeri adatátvitel, MCP-végpont a ChatGPT-hez.
+
+## Első telepítés (hugo.webtag.online, felfedezok fiók)
+
+1. **Aldomain** a cPanelben: `iroda.felfedezok.hu`, a dokumentumgyökér `~/iroda/public`.
+   Tesztpéldánynak ugyanígy: `teszt-iroda.felfedezok.hu` → `~/teszt-iroda/public`.
+2. **Adatbázis** a cPanel MySQL-varázslóval: `felfedezok_koztes` adatbázis és felhasználó, minden jog.
+3. **PHP 8.3 vagy újabb** az aldomainhez (MultiPHP Manager), bővítmények: `intl`, `pdo_mysql`, `mbstring`, `zip`.
+4. **Deploy-kulcs**: a fiókban `ssh-keygen -t ed25519 -f ~/.ssh/koztes_deploy`, a nyilvános kulcsot
+   a GitHub-tároló Settings → Deploy keys részébe, csak olvasási joggal.
+5. **Klónozás és beállítás** SSH-n:
+
+   ```bash
+   cd ~
+   GIT_SSH_COMMAND='ssh -i ~/.ssh/koztes_deploy' git clone git@github.com:webtagonline/felfedezok-koztes.git iroda
+   cd iroda
+   git config core.sshCommand 'ssh -i ~/.ssh/koztes_deploy'
+   cp .env.example .env            # majd töltsd ki: DB_PASSWORD, MAIL_*, APP_URL
+   composer install --no-dev --optimize-autoloader
+   php artisan key:generate
+   php artisan migrate --force
+   php artisan storage:link
+   php artisan make:filament-user  # az első irodai fiók
+   chmod +x deploy.sh
+   ```
+
+6. **Cron** (cPanel → Cron Jobs), percenként:
+
+   ```
+   * * * * * cd ~/iroda && php artisan schedule:run >> /dev/null 2>&1
+   ```
+
+## Frissítés
+
+```bash
+cd ~/iroda && ./deploy.sh
+```
+
+A `deploy.sh` karbantartási módba teszi az oldalt, menti az adatbázist (`~/koztes-mentesek`, az utolsó 14),
+letölti a változást, telepíti a csomagokat, lefuttatja a migrációt, újraépíti a gyorsítótárat,
+és ha a `.env`-ben meg van adva a `DEPLOY_WP_PLUGIN_DIR`, frissíti a híd-bővítményt.
+
+## Fejlesztés helyben
+
+```bash
+composer install
+cp .env.example .env && php artisan key:generate
+# helyben SQLite is jó: DB_CONNECTION=sqlite
+php artisan migrate --seed --seeder=DemoSeeder
+php artisan serve
+php artisan test
+```
+
+A `DemoSeeder` bemutató túrákat, vendégeket és két tesztfiókot hoz létre
+(`iroda@example.test` / `tv@example.test`, jelszó: `jelszo123`). Élesben nem futtatandó.
+
+## Adatvédelem
+
+A résztvevők egészségügyi megjegyzése titkosítva tárolódik (`APP_KEY`), és nem kerül ki az MCP-végponton.
+Az `APP_KEY` elvesztése esetén ez az adat nem olvasható vissza: a `.env` legyen benne a szervermentésben.

@@ -1,0 +1,112 @@
+<?php
+
+namespace App\Filament\Resources\People;
+
+use App\Enums\Level;
+use App\Filament\Resources\People\Pages\CreatePerson;
+use App\Filament\Resources\People\Pages\EditPerson;
+use App\Filament\Resources\People\Pages\ListPeople;
+use App\Filament\Resources\People\RelationManagers\EntitlementsRelationManager;
+use App\Filament\Resources\People\RelationManagers\RegistrationsRelationManager;
+use App\Models\Person;
+use BackedEnum;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use UnitEnum;
+
+class PersonResource extends Resource
+{
+    protected static ?string $model = Person::class;
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-identification';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Túrák';
+
+    protected static ?int $navigationSort = 3;
+
+    protected static ?string $modelLabel = 'személy';
+
+    protected static ?string $pluralModelLabel = 'személyek';
+
+    protected static ?string $navigationLabel = 'Vendégek';
+
+    protected static ?string $recordTitleAttribute = 'email';
+
+    public static function formComponents(): array
+    {
+        return [
+            TextInput::make('email')->label('E-mail')->email()->required()->unique(ignoreRecord: true),
+            TextInput::make('last_name')->label('Vezetéknév'),
+            TextInput::make('first_name')->label('Keresztnév'),
+            TextInput::make('phone')->label('Telefon'),
+        ];
+    }
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make('Személy')->columns(2)->schema(static::formComponents()),
+            Section::make('Kajakos szint és hírlevél')->columns(3)->schema([
+                Select::make('level')->label('Szint')->options(Level::class),
+                DatePicker::make('level_updated_at')->label('Szint frissítve'),
+                Toggle::make('newsletter')->label('Feliratkozott a hírlevélre')->inline(false),
+                Textarea::make('internal_note')->label('Belső megjegyzés')
+                    ->helperText('Egészségügyi adatot ide ne írj.')
+                    ->columnSpanFull(),
+            ]),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->modifyQueryUsing(fn ($query) => $query->withCount('registrations'))
+            ->defaultSort('last_name')
+            ->columns([
+                TextColumn::make('last_name')->label('Név')
+                    ->state(fn (Person $record) => $record->full_name)
+                    ->searchable(['last_name', 'first_name'])
+                    ->sortable(),
+                TextColumn::make('email')->label('E-mail')->searchable()->copyable(),
+                TextColumn::make('phone')->label('Telefon')->searchable()->placeholder('–'),
+                TextColumn::make('level')->label('Szint')->badge()->placeholder('–'),
+                TextColumn::make('registrations_count')->label('Jelentkezések')->sortable()->alignCenter(),
+                IconColumn::make('newsletter')->label('Hírlevél')->boolean(),
+                TextColumn::make('source_site')->label('Forrás')->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                SelectFilter::make('level')->label('Szint')->options(Level::class),
+                SelectFilter::make('source_site')->label('Forrásoldal')
+                    ->options(['felfedezok.hu' => 'felfedezok.hu', 'explorersshop.hu' => 'explorersshop.hu']),
+            ])
+            ->recordActions([EditAction::make()]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            'jelentkezesek' => RegistrationsRelationManager::class,
+            'berletek' => EntitlementsRelationManager::class,
+        ];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListPeople::route('/'),
+            'create' => CreatePerson::route('/create'),
+            'edit' => EditPerson::route('/{record}/edit'),
+        ];
+    }
+}

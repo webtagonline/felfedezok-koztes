@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\Level;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/** A vevő: egy személy egy rekord, kulcsa a kisbetűs e-mail-cím. */
+class Person extends Model
+{
+    protected $table = 'people';
+
+    protected $fillable = [
+        'email', 'last_name', 'first_name', 'phone', 'wp_user_id', 'source_site',
+        'level', 'level_updated_at', 'newsletter', 'internal_note',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'level' => Level::class,
+            'level_updated_at' => 'date',
+            'newsletter' => 'boolean',
+        ];
+    }
+
+    protected function email(): Attribute
+    {
+        return Attribute::make(set: fn (?string $value) => $value === null ? null : mb_strtolower(trim($value)));
+    }
+
+    protected function fullName(): Attribute
+    {
+        return Attribute::make(get: fn () => trim(($this->last_name ?? '').' '.($this->first_name ?? '')) ?: $this->email);
+    }
+
+    public function registrations(): HasMany
+    {
+        return $this->hasMany(Registration::class);
+    }
+
+    public function passes(): HasMany
+    {
+        return $this->hasMany(Pass::class);
+    }
+
+    public function entitlements(): HasMany
+    {
+        return $this->hasMany(PassEntitlement::class);
+    }
+}

@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Filament\Resources\Tours\Widgets;
+
+use App\Enums\LedgerDirection;
+use App\Models\Tour;
+use App\Support\Money;
+use Filament\Widgets\StatsOverviewWidget;
+use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Database\Eloquent\Model;
+
+/** A túra pénzügyi összesítője az adatlap tetején. */
+class TourFinanceOverview extends StatsOverviewWidget
+{
+    public ?Model $record = null;
+
+    protected function getStats(): array
+    {
+        if (! $this->record instanceof Tour) {
+            return [];
+        }
+
+        $tour = Tour::query()->with('guides')->find($this->record->getKey());
+
+        $paid = (int) $tour->payments()->sum('amount');
+        $manualIncome = (int) $tour->ledgerEntries()->where('direction', LedgerDirection::Bevetel)->sum('amount_huf');
+        $expenses = (int) $tour->ledgerEntries()->where('direction', LedgerDirection::Kiadas)->sum('amount_huf');
+        $guideFee = $tour->guideFee();
+        $result = $paid + $manualIncome - $expenses;
+
+        return [
+            Stat::make('Létszám', $tour->confirmedHeadcount().($tour->capacity_max ? ' / '.$tour->capacity_max : ''))
+                ->description('Jelzés: '.$tour->signal()->getLabel())
+                ->color($tour->signal()->getColor()),
+            Stat::make('Befolyt befizetés', Money::huf($paid)),
+            Stat::make('Kézi bevétel', Money::huf($manualIncome))->description('szállás, transzport, egyéb'),
+            Stat::make('Kiadás', Money::huf($expenses))
+                ->description('Számított túravezetői díj: '.Money::huf($guideFee)),
+            Stat::make('Eredmény', Money::huf($result))->color($result >= 0 ? 'success' : 'danger'),
+        ];
+    }
+}

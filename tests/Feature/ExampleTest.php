@@ -1,0 +1,95 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\PaymentType;
+use App\Enums\RegistrationStatus;
+use App\Enums\Signal;
+use App\Enums\TourType;
+use App\Enums\UserRole;
+use App\Models\Person;
+use App\Models\Tour;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ExampleTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function tour(array $attributes = []): Tour
+    {
+        return Tour::create(array_merge([
+            'name' => 'Teszttúra', 'type' => TourType::Tura, 'start_date' => today()->addDays(3),
+            'price_full' => 100000, 'threshold_low' => 2, 'threshold_high' => 4,
+        ], $attributes));
+    }
+
+    private function register(Tour $tour, string $email, RegistrationStatus $status = RegistrationStatus::Eloleg, int $headcount = 1)
+    {
+        $person = Person::create(['email' => $email]);
+
+        return $tour->registrations()->create(['person_id' => $person->id, 'status' => $status, 'headcount' => $headcount]);
+    }
+
+    public function test_tour_signal_follows_thresholds(): void
+    {
+        $tour = $this->tour();
+        $this->assertSame(Signal::Piros, $tour->signal());
+
+        $this->register($tour, 'a@example.test', headcount: 2);
+        $this->assertSame(Signal::Sarga, $tour->fresh()->signal());
+
+        $this->register($tour, 'b@example.test', RegistrationStatus::Kifizetve, 2);
+        $this->assertSame(Signal::Zold, $tour->fresh()->signal());
+
+        $this->register($tour, 'c@example.test', RegistrationStatus::Lemondva, 5);
+        $this->assertSame(4, $tour->fresh()->confirmedHeadcount());
+    }
+
+    public function test_registration_signal(): void
+    {
+        $tour = $this->tour();
+        $registration = $this->register($tour, 'x@example.test');
+
+        $registration->payments()->create(['type' => PaymentType::Eloleg, 'amount' => 30000]);
+        $this->assertSame(Signal::Piros, $registration->fresh()->signal());
+
+        $registration->participants()->create(['name' => 'X', 'form_completed' => true]);
+        $this->assertSame(Signal::Sarga, $registration->fresh()->signal());
+
+        $registration->payments()->create(['type' => PaymentType::Reszlet, 'amount' => 70000]);
+        $this->assertSame(Signal::Zold, $registration->fresh()->signal());
+        $this->assertSame(0, $registration->fresh()->balance());
+    }
+
+    public function test_person_email_is_lowercased(): void
+    {
+        $person = Person::create(['email' => '  Teszt@Example.TEST ']);
+        $this->assertSame('teszt@example.test', $person->email);
+    }
+
+    public function test_guide_cannot_open_office_panel(): void
+    {
+        $guide = User::create(['name' => 'TV', 'email' => 'tv@example.test', 'password' => 'x', 'role' => UserRole::Turavezeto]);
+        $office = User::create(['name' => 'Iroda', 'email' => 'iroda@example.test', 'password' => 'x', 'role' => UserRole::Iroda]);
+
+        $this->actingAs($guide)->get('/')->assertForbidden();
+        $this->actingAs($office)->get('/')->assertOk();
+        $this->actingAs($guide)->get('/tv')->assertOk();
+    }
+
+    public function test_office_pages_render(): void
+    {
+        $this->seed(\Database\Seeders\DemoSeeder::class);
+        $office = User::where('role', UserRole::Iroda)->first();
+
+        foreach (['/', '/tours', '/registrations', '/people', '/tasks', '/naptar', '/payments', '/ledger-entries', '/team-events', '/guides', '/users'] as $url) {
+            $this->actingAs($office)->get($url)->assertOk();
+        }
+
+        $tour = Tour::first();
+        $this->actingAs($office)->get("/tours/{$tour->id}/edit")->assertOk();
+        $this->actingAs($office)->get('/registrations?tour='.$tour->id)->assertOk();
+    }
+}

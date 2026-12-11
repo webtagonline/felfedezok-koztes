@@ -1,0 +1,202 @@
+<?php
+
+namespace App\Filament\Resources\Tours;
+
+use App\Enums\Level;
+use App\Enums\TourStatus;
+use App\Enums\TourType;
+use App\Filament\Resources\Registrations\RegistrationResource;
+use App\Filament\Resources\Tours\Pages\CreateTour;
+use App\Filament\Resources\Tours\Pages\EditTour;
+use App\Filament\Resources\Tours\Pages\ListTours;
+use App\Filament\RelationManagers\LedgerEntriesRelationManager;
+use App\Filament\Resources\Tours\RelationManagers\RegistrationsRelationManager;
+use App\Filament\RelationManagers\TasksRelationManager;
+use App\Models\Guide;
+use App\Models\Tour;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\TimePicker;
+use Filament\Forms\Components\Toggle;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use UnitEnum;
+
+class TourResource extends Resource
+{
+    protected static ?string $model = Tour::class;
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-map';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Túrák';
+
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $modelLabel = 'túra';
+
+    protected static ?string $pluralModelLabel = 'túrák';
+
+    protected static ?string $navigationLabel = 'Túrák telítettsége';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make('Alapadatok')
+                ->columns(3)
+                ->schema([
+                    TextInput::make('name')->label('Név (dátum nélkül)')->required()->columnSpan(2),
+                    TextInput::make('code')->label('Kód'),
+                    Select::make('type')->label('Típus')->options(TourType::class)->required()->default(TourType::Tura),
+                    Select::make('status')->label('Állapot')->options(TourStatus::class)->required()->default(TourStatus::Meghirdetett),
+                    Toggle::make('is_sea')->label('Tengeri túra')->inline(false),
+                    Select::make('location_id')->label('Helyszín')->relationship('location', 'name')->searchable()->preload()
+                        ->createOptionForm([
+                            TextInput::make('name')->label('Név')->required(),
+                            TextInput::make('country')->label('Ország')->default('Magyarország'),
+                        ]),
+                    Select::make('tour_family_id')->label('Túracsalád')->relationship('family', 'name')->searchable()->preload(),
+                    TextInput::make('woo_product_id')->label('WooCommerce termék-azonosító')->numeric(),
+                ]),
+
+            Section::make('Időpont és jelentkezés')
+                ->columns(4)
+                ->schema([
+                    DatePicker::make('start_date')->label('Kezdődátum')->required(),
+                    DatePicker::make('end_date')->label('Záródátum')->afterOrEqual('start_date'),
+                    DatePicker::make('registration_deadline')->label('Jelentkezés lezárása'),
+                    DatePicker::make('installment_deadline')->label('Részletfizetési határidő'),
+                    TextInput::make('meeting_point')->label('Találkozó helye')->columnSpan(3),
+                    TimePicker::make('meeting_time')->label('Találkozó ideje')->seconds(false),
+                ]),
+
+            Section::make('Létszám és jelzés')
+                ->description('A küszöböket üresen hagyva a túratípus alapértéke érvényes.')
+                ->columns(4)
+                ->schema([
+                    TextInput::make('capacity_min')->label('Minimum létszám')->numeric()->minValue(0),
+                    TextInput::make('capacity_max')->label('Maximum létszám')->numeric()->minValue(0),
+                    TextInput::make('threshold_low')->label('Piros, ha kevesebb mint')->numeric()->minValue(0),
+                    TextInput::make('threshold_high')->label('Zöld ettől a létszámtól')->numeric()->minValue(0),
+                ]),
+
+            Section::make('Szint és ár')
+                ->columns(4)
+                ->schema([
+                    Select::make('level_min')->label('Legalacsonyabb szint')->options(Level::class),
+                    Select::make('level_max')->label('Legmagasabb szint')->options(Level::class),
+                    TextInput::make('difficulty')->label('Nehézség (1–5)')->numeric()->minValue(1)->maxValue(5),
+                    TextInput::make('price_full')->label('Teljes díj / fő')->numeric()->suffix('Ft'),
+                    TextInput::make('deposit_amount')->label('Előleg / fő')->numeric()->suffix('Ft'),
+                ]),
+
+            Section::make('Túravezetők')
+                ->description('Legfeljebb '.config('felfedezok.max_turavezeto', 4).' túravezető rendelhető a túrához.')
+                ->schema([
+                    Select::make('guides')
+                        ->label('Túravezetők')
+                        ->relationship('guides', 'name', fn (Builder $query) => $query->where('active', true))
+                        ->multiple()
+                        ->preload()
+                        ->maxItems(config('felfedezok.max_turavezeto', 4)),
+                ]),
+
+            Section::make('Egyéb')
+                ->collapsed()
+                ->columns(2)
+                ->schema([
+                    Textarea::make('accommodation')->label('Szállás'),
+                    Textarea::make('meals')->label('Étkezés'),
+                    TextInput::make('photo_folder_url')->label('Fotómappa linkje')->url(),
+                    TextInput::make('group_link_url')->label('Csoportlink')->url(),
+                    Textarea::make('notes')->label('Belső megjegyzés')->columnSpanFull(),
+                ]),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->withOverview())
+            ->defaultSort('start_date')
+            ->columns([
+                TextColumn::make('start_date')->label('Kezdés')->date('Y.m.d.')->sortable(),
+                TextColumn::make('name')->label('Túra')->searchable()->wrap()
+                    ->description(fn (Tour $record) => $record->location?->name),
+                TextColumn::make('confirmed_headcount')->label('Létszám')
+                    ->state(fn (Tour $record) => $record->confirmedHeadcount().($record->capacity_max ? ' / '.$record->capacity_max : ''))
+                    ->badge()
+                    ->color(fn (Tour $record) => $record->signal()->getColor()),
+                TextColumn::make('guides.name')->label('Túravezetők')->listWithLineBreaks()->placeholder('nincs kijelölve'),
+                TextColumn::make('open_tasks_count')->label('Teendő')->badge()->color(fn ($state) => $state ? 'warning' : 'gray'),
+                TextColumn::make('type')->label('Típus')->badge()->toggleable(),
+                TextColumn::make('status')->label('Állapot')->badge()->toggleable(),
+            ])
+            ->filters([
+                SelectFilter::make('kategoria')
+                    ->label('Kategória')
+                    ->options(['tengeri' => 'Tengeri túrák', 'hazai' => 'Hazai (nem tengeri) túrák', 'kepzes' => 'Képzések'])
+                    ->query(fn (Builder $query, array $data) => $query->category($data['value'] ?? null)),
+                SelectFilter::make('szint')
+                    ->label('Szint')
+                    ->options(Level::class)
+                    ->query(fn (Builder $query, array $data) => $query->forLevel($data['value'] ?? null)),
+                SelectFilter::make('guides')->label('Túravezető')->relationship('guides', 'name'),
+                SelectFilter::make('status')->label('Állapot')->options(TourStatus::class),
+            ])
+            ->recordActions([
+                Action::make('resztvevok')
+                    ->label('Résztvevők')
+                    ->icon('heroicon-o-users')
+                    ->url(fn (Tour $record) => RegistrationResource::getUrl('index', ['tour' => $record->getKey()])),
+                Action::make('turavezetok')
+                    ->label('Túravezetők')
+                    ->icon('heroicon-o-user-plus')
+                    ->fillForm(fn (Tour $record) => ['guides' => $record->guides->pluck('id')->all()])
+                    ->schema([
+                        Select::make('guides')
+                            ->label('Túravezetők')
+                            ->options(fn () => Guide::query()->where('active', true)->orderBy('name')->pluck('name', 'id'))
+                            ->multiple()
+                            ->maxItems(config('felfedezok.max_turavezeto', 4)),
+                    ])
+                    ->action(function (Tour $record, array $data) {
+                        $sync = [];
+                        foreach (array_values($data['guides'] ?? []) as $i => $guideId) {
+                            $sync[$guideId] = ['position' => $i + 1, 'role' => $i === 0 ? 'vezeto' : 'segito'];
+                        }
+                        $record->guides()->sync($sync);
+                    }),
+                EditAction::make(),
+            ]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            'resztvevok' => RegistrationsRelationManager::class,
+            'teendok' => TasksRelationManager::class,
+            'penzugy' => LedgerEntriesRelationManager::class,
+        ];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListTours::route('/'),
+            'create' => CreateTour::route('/create'),
+            'edit' => EditTour::route('/{record}/edit'),
+        ];
+    }
+}

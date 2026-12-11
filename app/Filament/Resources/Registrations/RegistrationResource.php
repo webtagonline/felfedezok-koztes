@@ -113,6 +113,13 @@ class RegistrationResource extends Resource
             TextColumn::make('person.last_name')->label('Vevő')
                 ->state(fn (Registration $record) => $record->person?->full_name)
                 ->description(fn (Registration $record) => $record->person?->email)
+                ->icon(fn (Registration $record) => $record->signal()->getIcon())
+                ->iconColor(fn (Registration $record) => $record->signal()->getColor())
+                ->tooltip(fn (Registration $record) => match ($record->signal()) {
+                    Signal::Zold => 'Teljes díj befizetve, minden adatlap kész',
+                    Signal::Sarga => 'Hiányzik valami: adatlap vagy befizetés',
+                    Signal::Piros => 'Csak előleg, adatlap nincs',
+                })
                 ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('person', fn (Builder $q) => $q
                     ->where('last_name', 'like', "%{$search}%")
                     ->orWhere('first_name', 'like', "%{$search}%")
@@ -129,9 +136,6 @@ class RegistrationResource extends Resource
                 ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('payments', fn (Builder $q) => $q->where('woo_order_id', (int) $search)))
                 ->toggleable(),
             TextColumn::make('headcount')->label('Fő')->alignCenter(),
-            TextColumn::make('jelzes')->label('Jelzés')->badge()
-                ->state(fn (Registration $record) => $record->signal())
-                ->color(fn (Registration $record) => $record->signal()->getColor()),
             TextColumn::make('status')->label('Állapot')->badge(),
             TextColumn::make('fizetendo')->label('Fizetendő')->state(fn (Registration $record) => Money::huf($record->amountDue()))->alignEnd(),
             TextColumn::make('paid_total')->label('Befizetett')->state(fn (Registration $record) => Money::huf($record->paidTotal()))->alignEnd(),

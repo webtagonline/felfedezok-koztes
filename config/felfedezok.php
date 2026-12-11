@@ -4,27 +4,27 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Létszámküszöbök túratípusonként
+    | Minimumlétszám túratípusonként
     |--------------------------------------------------------------------------
     |
-    | A túrán kézzel felülírható. Az "also" alatt piros, a "felso"-től zöld,
-    | a kettő között sárga a telítettség jelzése.
+    | A túrán kézzel felülírható ("Minimum létszám"). Amíg a túra nem éri el,
+    | piros, onnan zöld a jelzése.
     |
     */
-    'kuszobok' => [
-        'tura' => ['also' => 6, 'felso' => 10],
-        'kepzes' => ['also' => 4, 'felso' => 8],
-        'medences' => ['also' => 4, 'felso' => 8],
-        'edzes' => ['also' => 4, 'felso' => 8],
-        'tabor' => ['also' => 8, 'felso' => 14],
-        'expedicio' => ['also' => 4, 'felso' => 8],
-        'egyeb' => ['also' => 4, 'felso' => 8],
+    'minimumok' => [
+        'tura' => 6,
+        'kepzes' => 4,
+        'medences' => 4,
+        'edzes' => 4,
+        'tabor' => 8,
+        'expedicio' => 4,
+        'egyeb' => 4,
     ],
 
     /*
-    | Ennyi napra előre mutatja a telítettség nézet a túrákat.
+    | Ennyi hónapra előre mutatja a telítettség és a naptár a túrákat.
     */
-    'telitettseg_napok' => 14,
+    'telitettseg_honapok' => 4,
 
     /*
     | Egy túrához rendelhető túravezetők legnagyobb száma.

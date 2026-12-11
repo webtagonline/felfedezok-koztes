@@ -38,6 +38,15 @@ közös nyilvántartása. Laravel 13 + Filament 5 + MySQL.
    * * * * * cd ~/iroda && php artisan schedule:run >> /dev/null 2>&1
    ```
 
+   Ez futtatja naponta 5:10-kor a Billingo-szinkront is.
+
+7. **Billingo** (havi bevétel): a `.env`-be a `BILLINGO_API_KEY_TURA` (és ha a SHOP külön fiókban számláz,
+   a `BILLINGO_API_KEY_SHOP`) kulcs kerül. Az első feltöltés visszamenőleg:
+
+   ```
+   php artisan billingo:sync --from=2026-01-01
+   ```
+
 ## Frissítés
 
 ```bash

@@ -28,7 +28,7 @@ class Tour extends Model
     protected $fillable = [
         'tour_family_id', 'location_id', 'woo_product_id', 'source_site', 'code', 'name', 'type', 'is_sea',
         'level_min', 'level_max', 'difficulty', 'start_date', 'end_date', 'registration_deadline',
-        'capacity_min', 'capacity_max', 'threshold_low', 'threshold_high', 'price_full', 'deposit_amount',
+        'capacity_min', 'capacity_max', 'price_full', 'deposit_amount',
         'installment_deadline', 'status', 'meeting_point', 'meeting_time', 'accommodation', 'meals',
         'photo_folder_url', 'group_link_url', 'notes',
     ];
@@ -102,11 +102,13 @@ class Tour extends Model
 
     public function scopeUpcoming(Builder $query, ?int $days = null): Builder
     {
-        $days ??= config('felfedezok.telitettseg_napok', 14);
+        $until = $days === null
+            ? today()->addMonths((int) config('felfedezok.telitettseg_honapok', 4))
+            : today()->addDays($days);
 
         return $query
             ->whereDate('start_date', '>=', today())
-            ->whereDate('start_date', '<=', today()->addDays($days))
+            ->whereDate('start_date', '<=', $until)
             ->orderBy('start_date');
     }
 
@@ -139,29 +141,18 @@ class Tour extends Model
         return (int) $this->registrations()->whereIn('status', self::CONFIRMED_STATUSES)->sum('headcount');
     }
 
-    /** @return array{also: int, felso: int} */
-    public function thresholds(): array
+    /** A kézzel beállított minimumlétszám; ha nincs megadva, a túratípus alapértéke. */
+    public function minimum(): int
     {
-        $defaults = config('felfedezok.kuszobok.'.($this->type?->value ?? 'egyeb'))
-            ?? config('felfedezok.kuszobok.egyeb');
-
-        return [
-            'also' => $this->threshold_low ?? $defaults['also'],
-            'felso' => $this->threshold_high ?? $defaults['felso'],
-        ];
+        return (int) ($this->capacity_min
+            ?? config('felfedezok.minimumok.'.($this->type?->value ?? 'egyeb'))
+            ?? config('felfedezok.minimumok.egyeb', 4));
     }
 
-    /** Piros az alsó küszöb alatt, zöld a felső küszöbtől, közte sárga. */
+    /** Piros, amíg a túra nem érte el a minimumot, onnan zöld. */
     public function signal(): Signal
     {
-        $count = $this->confirmedHeadcount();
-        $t = $this->thresholds();
-
-        return match (true) {
-            $count < $t['also'] => Signal::Piros,
-            $count >= $t['felso'] => Signal::Zold,
-            default => Signal::Sarga,
-        };
+        return $this->confirmedHeadcount() < $this->minimum() ? Signal::Piros : Signal::Zold;
     }
 
     public function days(): int

@@ -47,8 +47,6 @@ return new class extends Migration
             $table->date('registration_deadline')->nullable();
             $table->unsignedSmallInteger('capacity_min')->nullable();
             $table->unsignedSmallInteger('capacity_max')->nullable();
-            $table->unsignedSmallInteger('threshold_low')->nullable();
-            $table->unsignedSmallInteger('threshold_high')->nullable();
             $table->unsignedInteger('price_full')->nullable();
             $table->unsignedInteger('deposit_amount')->nullable();
             $table->date('installment_deadline')->nullable();

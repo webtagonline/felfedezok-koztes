@@ -21,6 +21,16 @@ enum Signal: string implements HasLabel, HasColor
         };
     }
 
+    /** A vendég neve előtt megjelenő jel. */
+    public function getIcon(): string
+    {
+        return match ($this) {
+            self::Piros => 'heroicon-s-x-circle',
+            self::Sarga => 'heroicon-s-exclamation-circle',
+            self::Zold => 'heroicon-s-check-circle',
+        };
+    }
+
     public function getColor(): string
     {
         return match ($this) {

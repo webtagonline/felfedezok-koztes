@@ -10,6 +10,7 @@ use App\Filament\Resources\Tours\Pages\CreateTour;
 use App\Filament\Resources\Tours\Pages\EditTour;
 use App\Filament\Resources\Tours\Pages\ListTours;
 use App\Filament\RelationManagers\LedgerEntriesRelationManager;
+use App\Filament\Resources\Tours\RelationManagers\ParticipantSheetRelationManager;
 use App\Filament\Resources\Tours\RelationManagers\RegistrationsRelationManager;
 use App\Filament\RelationManagers\TasksRelationManager;
 use App\Models\Guide;
@@ -40,13 +41,13 @@ class TourResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Túrák';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 2;
 
     protected static ?string $modelLabel = 'túra';
 
     protected static ?string $pluralModelLabel = 'túrák';
 
-    protected static ?string $navigationLabel = 'Túrák telítettsége';
+    protected static ?string $navigationLabel = 'Túrák';
 
     protected static ?string $recordTitleAttribute = 'name';
 
@@ -81,14 +82,12 @@ class TourResource extends Resource
                     TimePicker::make('meeting_time')->label('Találkozó ideje')->seconds(false),
                 ]),
 
-            Section::make('Létszám és jelzés')
-                ->description('A küszöböket üresen hagyva a túratípus alapértéke érvényes.')
-                ->columns(4)
+            Section::make('Létszám')
+                ->description('A túra pirosan látszik, amíg el nem éri a minimumot, onnan zöld. Üresen hagyva a túratípus alapértéke érvényes.')
+                ->columns(2)
                 ->schema([
-                    TextInput::make('capacity_min')->label('Minimum létszám')->numeric()->minValue(0),
+                    TextInput::make('capacity_min')->label('Minimum létszám (ettől zöld)')->numeric()->minValue(0),
                     TextInput::make('capacity_max')->label('Maximum létszám')->numeric()->minValue(0),
-                    TextInput::make('threshold_low')->label('Piros, ha kevesebb mint')->numeric()->minValue(0),
-                    TextInput::make('threshold_high')->label('Zöld ettől a létszámtól')->numeric()->minValue(0),
                 ]),
 
             Section::make('Szint és ár')
@@ -135,7 +134,7 @@ class TourResource extends Resource
                 TextColumn::make('name')->label('Túra')->searchable()->wrap()
                     ->description(fn (Tour $record) => $record->location?->name),
                 TextColumn::make('confirmed_headcount')->label('Létszám')
-                    ->state(fn (Tour $record) => $record->confirmedHeadcount().($record->capacity_max ? ' / '.$record->capacity_max : ''))
+                    ->state(fn (Tour $record) => $record->confirmedHeadcount().' fő (min. '.$record->minimum().')')
                     ->badge()
                     ->color(fn (Tour $record) => $record->signal()->getColor()),
                 TextColumn::make('guides.name')->label('Túravezetők')->listWithLineBreaks()->placeholder('nincs kijelölve'),
@@ -148,10 +147,6 @@ class TourResource extends Resource
                     ->label('Kategória')
                     ->options(['tengeri' => 'Tengeri túrák', 'hazai' => 'Hazai (nem tengeri) túrák', 'kepzes' => 'Képzések'])
                     ->query(fn (Builder $query, array $data) => $query->category($data['value'] ?? null)),
-                SelectFilter::make('szint')
-                    ->label('Szint')
-                    ->options(Level::class)
-                    ->query(fn (Builder $query, array $data) => $query->forLevel($data['value'] ?? null)),
                 SelectFilter::make('guides')->label('Túravezető')->relationship('guides', 'name'),
                 SelectFilter::make('status')->label('Állapot')->options(TourStatus::class),
             ])
@@ -186,6 +181,7 @@ class TourResource extends Resource
     {
         return [
             'resztvevok' => RegistrationsRelationManager::class,
+            'adatlapok' => ParticipantSheetRelationManager::class,
             'teendok' => TasksRelationManager::class,
             'penzugy' => LedgerEntriesRelationManager::class,
         ];

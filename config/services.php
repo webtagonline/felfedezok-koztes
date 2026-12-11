@@ -35,4 +35,13 @@ return [
         ],
     ],
 
+    'billingo' => [
+        'base_url' => env('BILLINGO_BASE_URL', 'https://api.billingo.hu/v3'),
+        // Könyvenként egy API-kulcs; ha a SHOP ugyanabban a fiókban számláz, csak a túráké kell.
+        'keys' => [
+            'tura' => env('BILLINGO_API_KEY_TURA'),
+            'shop' => env('BILLINGO_API_KEY_SHOP'),
+        ],
+    ],
+
 ];

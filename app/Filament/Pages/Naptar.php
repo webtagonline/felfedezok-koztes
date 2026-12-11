@@ -17,7 +17,7 @@ use Illuminate\Support\Carbon;
 use Livewire\Attributes\Url;
 use UnitEnum;
 
-/** Havi naptár: túrák a telítettség színével, nyitott teendőkkel. */
+/** Naptár: a túrák listája hónapokra bontva, a telítettség színével, nyitott teendőkkel. */
 class Naptar extends Page
 {
     protected string $view = 'filament.pages.naptar';
@@ -58,41 +58,52 @@ class Naptar extends Page
         $this->honap = now()->format('Y-m');
     }
 
-    /** Hetek listája, naponként a túrákkal (egy túra minden napján megjelenik). */
-    public function weeks(): array
+    /** Mind, tengeri, hazai vagy kepzes. */
+    #[Url]
+    public string $kategoria = 'mind';
+
+    public function setKategoria(string $kategoria): void
     {
-        $start = $this->month()->startOfWeek(Carbon::MONDAY);
-        $end = $this->month()->endOfMonth()->endOfWeek(Carbon::SUNDAY);
+        $this->kategoria = in_array($kategoria, ['mind', 'tengeri', 'hazai', 'kepzes'], true) ? $kategoria : 'mind';
+    }
+
+    /** Hónaponként a túrák listája, a kiválasztott hónaptól négy hónapra. */
+    public function months(): array
+    {
+        $count = (int) config('felfedezok.telitettseg_honapok', 4);
+        $from = $this->month()->copy()->startOfMonth();
+        $until = $from->copy()->addMonths($count)->subDay();
 
         $tours = Tour::query()
             ->withOverview()
-            ->whereDate('start_date', '<=', $end)
-            ->where(fn ($q) => $q->whereDate('end_date', '>=', $start)->orWhere(fn ($q) => $q->whereNull('end_date')->whereDate('start_date', '>=', $start)))
+            ->whereDate('start_date', '>=', $from)
+            ->whereDate('start_date', '<=', $until)
+            ->when($this->kategoria !== 'mind', fn ($q) => $q->category($this->kategoria))
             ->orderBy('start_date')
-            ->get();
+            ->get()
+            ->groupBy(fn (Tour $t) => $t->start_date->format('Y-m'));
 
-        $weeks = [];
-        for ($day = $start->copy(); $day <= $end; $day->addDay()) {
-            $dayTours = $tours->filter(fn (Tour $t) => $t->start_date
-                && $day->betweenIncluded($t->start_date, $t->end_date ?? $t->start_date));
-
-            $weeks[$day->copy()->startOfWeek(Carbon::MONDAY)->format('Y-m-d')][] = [
-                'date' => $day->copy(),
-                'inMonth' => $day->month === $this->month()->month,
-                'isToday' => $day->isToday(),
-                'tours' => $dayTours->map(fn (Tour $t) => [
+        $months = [];
+        for ($i = 0; $i < $count; $i++) {
+            $month = $from->copy()->addMonths($i);
+            $months[] = [
+                'date' => $month,
+                'tours' => ($tours->get($month->format('Y-m')) ?? collect())->map(fn (Tour $t) => [
+                    'dates' => $t->start_date->format('m.d.').($t->end_date && ! $t->end_date->isSameDay($t->start_date) ? '–'.$t->end_date->format('m.d.') : ''),
                     'name' => $t->name,
-                    'url' => TourResource::getUrl('edit', ['record' => $t]),
-                    'signal' => $t->signal(),
+                    'type' => $t->type?->getLabel(),
                     'headcount' => $t->confirmedHeadcount(),
-                    'capacity' => $t->capacity_max,
+                    'minimum' => $t->minimum(),
+                    'maximum' => $t->capacity_max,
+                    'ok' => $t->confirmedHeadcount() >= $t->minimum(),
                     'tasks' => (int) $t->open_tasks_count,
-                    'isStart' => $t->start_date->isSameDay($day),
+                    'guides' => $t->guides->pluck('name')->implode(', '),
+                    'url' => TourResource::getUrl('edit', ['record' => $t]),
                 ])->values()->all(),
             ];
         }
 
-        return array_values($weeks);
+        return $months;
     }
 
     protected function getHeaderActions(): array

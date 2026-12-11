@@ -21,7 +21,7 @@ class ExampleTest extends TestCase
     {
         return Tour::create(array_merge([
             'name' => 'Teszttúra', 'type' => TourType::Tura, 'start_date' => today()->addDays(3),
-            'price_full' => 100000, 'threshold_low' => 2, 'threshold_high' => 4,
+            'price_full' => 100000, 'capacity_min' => 4,
         ], $attributes));
     }
 
@@ -32,13 +32,13 @@ class ExampleTest extends TestCase
         return $tour->registrations()->create(['person_id' => $person->id, 'status' => $status, 'headcount' => $headcount]);
     }
 
-    public function test_tour_signal_follows_thresholds(): void
+    public function test_tour_is_red_until_minimum_then_green(): void
     {
         $tour = $this->tour();
         $this->assertSame(Signal::Piros, $tour->signal());
 
         $this->register($tour, 'a@example.test', headcount: 2);
-        $this->assertSame(Signal::Sarga, $tour->fresh()->signal());
+        $this->assertSame(Signal::Piros, $tour->fresh()->signal());
 
         $this->register($tour, 'b@example.test', RegistrationStatus::Kifizetve, 2);
         $this->assertSame(Signal::Zold, $tour->fresh()->signal());
@@ -84,12 +84,23 @@ class ExampleTest extends TestCase
         $this->seed(\Database\Seeders\DemoSeeder::class);
         $office = User::where('role', UserRole::Iroda)->first();
 
-        foreach (['/', '/tours', '/registrations', '/people', '/tasks', '/naptar', '/payments', '/ledger-entries', '/team-events', '/guides', '/users'] as $url) {
+        foreach (['/', '/telitettseg', '/tours', '/registrations', '/people', '/tasks', '/naptar', '/payments', '/billingo-invoices', '/ledger-entries', '/team-events', '/guides', '/users'] as $url) {
             $this->actingAs($office)->get($url)->assertOk();
         }
 
         $tour = Tour::first();
         $this->actingAs($office)->get("/tours/{$tour->id}/edit")->assertOk();
         $this->actingAs($office)->get('/registrations?tour='.$tour->id)->assertOk();
+    }
+
+    public function test_billingo_revenue_sums_the_month_by_book(): void
+    {
+        \App\Models\BillingoInvoice::create(['book' => 'tura', 'billingo_id' => 1, 'type' => 'invoice', 'invoice_date' => now(), 'gross_total' => 100000, 'gross_total_huf' => 100000]);
+        \App\Models\BillingoInvoice::create(['book' => 'tura', 'billingo_id' => 2, 'type' => 'proforma', 'invoice_date' => now(), 'gross_total' => 50000, 'gross_total_huf' => 50000]);
+        \App\Models\BillingoInvoice::create(['book' => 'shop', 'billingo_id' => 3, 'type' => 'invoice', 'invoice_date' => now(), 'gross_total' => 20000, 'gross_total_huf' => 20000]);
+
+        $tura = \App\Models\BillingoInvoice::query()->revenue()->inMonth(now()->year, now()->month)->where('book', 'tura')->sum('gross_total_huf');
+
+        $this->assertSame(100000, (int) $tura);
     }
 }

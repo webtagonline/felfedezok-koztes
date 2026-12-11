@@ -1,49 +1,44 @@
 @php
     $honapNevek = ['január', 'február', 'március', 'április', 'május', 'június', 'július', 'augusztus', 'szeptember', 'október', 'november', 'december'];
-    $month = $this->month();
-    $colors = [
-        'success' => ['#dcfce7', '#166534'],
-        'warning' => ['#fef3c7', '#92400e'],
-        'danger' => ['#fee2e2', '#991b1b'],
-    ];
+    $filters = ['mind' => 'Mind', 'tengeri' => 'Tengeri túrák', 'hazai' => 'Hazai túrák', 'kepzes' => 'Képzések'];
 @endphp
 
 <x-filament-panels::page>
-    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-        <x-filament::button color="gray" size="sm" wire:click="elozo" icon="heroicon-o-chevron-left">Előző</x-filament::button>
-        <div style="font-size:1.25rem; font-weight:600; min-width:180px; text-align:center;">
-            {{ $month->year }}. {{ $honapNevek[$month->month - 1] }}
-        </div>
-        <x-filament::button color="gray" size="sm" wire:click="kovetkezo" icon="heroicon-o-chevron-right" icon-position="after">Következő</x-filament::button>
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <x-filament::button color="gray" size="sm" wire:click="elozo" icon="heroicon-o-chevron-left">Előző hónap</x-filament::button>
         <x-filament::button color="gray" size="sm" wire:click="maiHonap">Mai hónap</x-filament::button>
-
-        <div style="margin-left:auto; display:flex; gap:12px; font-size:0.8rem;">
-            <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#16a34a;"></span> megtelt / jó</span>
-            <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#d97706;"></span> figyelni kell</span>
-            <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#dc2626;"></span> minimum alatt</span>
-        </div>
-    </div>
-
-    <div style="display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:4px;">
-        @foreach (['hétfő', 'kedd', 'szerda', 'csütörtök', 'péntek', 'szombat', 'vasárnap'] as $napNev)
-            <div style="font-size:0.75rem; font-weight:600; text-transform:uppercase; opacity:.6; padding:4px;">{{ $napNev }}</div>
-        @endforeach
-
-        @foreach ($this->weeks() as $week)
-            @foreach ($week as $day)
-                <div style="min-height:110px; border:1px solid rgba(127,127,127,.25); border-radius:6px; padding:4px; {{ $day['inMonth'] ? '' : 'opacity:.45;' }} {{ $day['isToday'] ? 'outline:2px solid #dc2626;' : '' }}">
-                    <div style="font-size:0.75rem; font-weight:600; margin-bottom:4px;">{{ $day['date']->day }}</div>
-                    @foreach ($day['tours'] as $tour)
-                        @php([$bg, $fg] = $colors[$tour['signal']->getColor()] ?? ['#e5e7eb', '#111827'])
-                        <a href="{{ $tour['url'] }}"
-                           title="{{ $tour['name'] }} – {{ $tour['headcount'] }}{{ $tour['capacity'] ? ' / '.$tour['capacity'] : '' }} fő"
-                           style="display:block; background:{{ $bg }}; color:{{ $fg }}; border-radius:4px; padding:2px 4px; margin-bottom:3px; font-size:0.72rem; line-height:1.25; text-decoration:none; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;">
-                            @if ($tour['isStart'])<strong>{{ $tour['headcount'] }}{{ $tour['capacity'] ? '/'.$tour['capacity'] : '' }}</strong> @endif{{ $tour['name'] }}
-                            @if ($tour['tasks'] > 0 && $tour['isStart']) · {{ $tour['tasks'] }} teendő @endif
-                        </a>
-                    @endforeach
-                </div>
-            @endforeach
+        <x-filament::button color="gray" size="sm" wire:click="kovetkezo" icon="heroicon-o-chevron-right" icon-position="after">Következő hónap</x-filament::button>
+        <span style="width:16px;"></span>
+        @foreach ($filters as $key => $label)
+            <x-filament::button size="sm" :color="$kategoria === $key ? 'primary' : 'gray'" wire:click="setKategoria('{{ $key }}')">{{ $label }}</x-filament::button>
         @endforeach
     </div>
+
+    @foreach ($this->months() as $month)
+        <section>
+            <h2 style="font-size:1.1rem; font-weight:700; margin:8px 0;">
+                {{ $month['date']->year }}. {{ $honapNevek[$month['date']->month - 1] }}
+                <span style="font-weight:400; opacity:.6; font-size:0.85rem;">· {{ count($month['tours']) }} túra</span>
+            </h2>
+
+            @forelse ($month['tours'] as $tour)
+                @php
+                    $bg = $tour['ok'] ? '#dcfce7' : '#fee2e2';
+                    $fg = $tour['ok'] ? '#166534' : '#991b1b';
+                    $border = $tour['ok'] ? '#16a34a' : '#dc2626';
+                @endphp
+                <a href="{{ $tour['url'] }}" style="display:grid; grid-template-columns:110px 1fr 160px 90px; gap:12px; align-items:center; background:{{ $bg }}; color:{{ $fg }}; border-left:4px solid {{ $border }}; border-radius:6px; padding:8px 12px; margin-bottom:6px; text-decoration:none;">
+                    <span style="font-weight:600;">{{ $tour['dates'] }}</span>
+                    <span>
+                        <strong>{{ $tour['name'] }}</strong>
+                        <span style="opacity:.7; font-size:0.8rem;"> · {{ $tour['type'] }}@if ($tour['guides']) · {{ $tour['guides'] }}@endif</span>
+                    </span>
+                    <span style="font-size:0.85rem;"><strong>{{ $tour['headcount'] }} fő</strong> · min. {{ $tour['minimum'] }}@if ($tour['maximum']) · max. {{ $tour['maximum'] }}@endif</span>
+                    <span style="font-size:0.8rem; text-align:right;">@if ($tour['tasks'] > 0){{ $tour['tasks'] }} teendő @endif</span>
+                </a>
+            @empty
+                <div style="opacity:.6; font-size:0.85rem; margin-bottom:6px;">Nincs túra ebben a hónapban.</div>
+            @endforelse
+        </section>
+    @endforeach
 </x-filament-panels::page>

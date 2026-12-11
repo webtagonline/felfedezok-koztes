@@ -20,11 +20,11 @@ class ListTours extends ListRecords
 
     public function getTabs(): array
     {
-        $days = config('felfedezok.telitettseg_napok', 14);
+        $months = config('felfedezok.telitettseg_honapok', 4);
 
         return [
-            'kozelgo' => Tab::make("Következő {$days} nap")
-                ->modifyQueryUsing(fn (Builder $query) => $query->upcoming($days)),
+            'kozelgo' => Tab::make("Következő {$months} hónap")
+                ->modifyQueryUsing(fn (Builder $query) => $query->upcoming()),
             'jovo' => Tab::make('Minden jövőbeli')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereDate('start_date', '>=', today())),
             'lezajlott' => Tab::make('Lezajlott')

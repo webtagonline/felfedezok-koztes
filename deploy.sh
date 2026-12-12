@@ -2,8 +2,8 @@
 #
 # Felfedezők köztes rendszer – frissítés a szerveren.
 #
-# Használat (a projekt mappájában, SSH-n):
-#   ./deploy.sh
+# Használat (a projekt mappájában, a cPanel Terminálban vagy SSH-n):
+#   bash deploy.sh
 #
 # Lépések: karbantartási mód → adatbázismentés → git pull → composer install →
 # migráció → gyorsítótárak → feladatsor újraindítása → híd-bővítmény frissítése.
@@ -15,8 +15,26 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-PHP="${PHP_BIN:-php}"
-COMPOSER="${COMPOSER_BIN:-composer}"
+# PHP: a megadott, különben az első legalább 8.3-as cPanel-PHP.
+PHP="${PHP_BIN:-}"
+if [ -z "$PHP" ]; then
+    for candidate in /opt/cpanel/ea-php85/root/usr/bin/php /opt/cpanel/ea-php84/root/usr/bin/php /opt/cpanel/ea-php83/root/usr/bin/php "$(command -v php || true)"; do
+        if [ -n "$candidate" ] && [ -x "$candidate" ] && "$candidate" -r 'exit(version_compare(PHP_VERSION, "8.3.0", ">=") ? 0 : 1);' 2>/dev/null; then
+            PHP="$candidate"
+            break
+        fi
+    done
+fi
+[ -n "$PHP" ] || { echo "Nincs legalább 8.3-as PHP (PHP_BIN=… ./deploy.sh)." >&2; exit 1; }
+
+# Composer: a megadott, a cPanelé, vagy a telepítő által letöltött composer.phar.
+if [ -n "${COMPOSER_BIN:-}" ]; then
+    COMPOSER=("$PHP" "$COMPOSER_BIN")
+elif [ -x /opt/cpanel/composer/bin/composer ]; then
+    COMPOSER=("$PHP" /opt/cpanel/composer/bin/composer)
+else
+    COMPOSER=("$PHP" composer.phar)
+fi
 BRANCH="${DEPLOY_BRANCH:-main}"
 
 env_value() {
@@ -57,7 +75,7 @@ git checkout "$BRANCH"
 git pull --ff-only origin "$BRANCH"
 
 echo "== Csomagok"
-"$COMPOSER" install --no-dev --optimize-autoloader --no-interaction --no-progress
+"${COMPOSER[@]}" install --no-dev --optimize-autoloader --no-interaction --no-progress
 
 echo "== Adatbázis-változások"
 "$PHP" artisan migrate --force

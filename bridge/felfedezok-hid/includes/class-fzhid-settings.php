@@ -101,7 +101,7 @@ class FZHID_Settings
                         <th scope="row"><label for="fzhid_endpoint">A köztes rendszer címe</label></th>
                         <td><input type="url" class="regular-text" id="fzhid_endpoint" name="<?php echo esc_attr(self::OPTION); ?>[endpoint]"
                                    value="<?php echo esc_attr(isset($settings['endpoint']) ? $settings['endpoint'] : ''); ?>"
-                                   placeholder="https://iroda.felfedezok.hu"></td>
+                                   placeholder="https://kikoto.felfedezok.hu"></td>
                     </tr>
                     <tr>
                         <th scope="row"><label for="fzhid_site">Az oldal azonosítója</label></th>

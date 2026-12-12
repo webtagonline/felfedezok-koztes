@@ -15,7 +15,7 @@ Requires PHP: 7.4
 == Beállítás ==
 
 1. Bővítmények > Új hozzáadása > Bővítmény feltöltése: felfedezok-hid.zip, majd bekapcsolás.
-2. WooCommerce > Felfedezők híd: a köztes rendszer címe (https://iroda.felfedezok.hu), az oldal azonosítója
+2. WooCommerce > Felfedezők híd: a köztes rendszer címe (https://kikoto.felfedezok.hu), az oldal azonosítója
    (felfedezok.hu vagy explorersshop.hu), a közös titkos kulcs, és az „Azonnali értesítés” bekapcsolása.
    A kulcs a wp-config.php-ba is tehető: define('FZHID_SECRET', '…');
 3. „Kapcsolat tesztelése” gomb.

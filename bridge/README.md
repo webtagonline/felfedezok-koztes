@@ -8,7 +8,7 @@ automatikusan a túrákat, rendeléseket és befizetéseket, a résztvevői adat
 
 1. **Azonnali értesítés.** Rendelés, fizetés, visszatérítés, termékmentés, a „Túráim” oldalon kitöltött adatlap,
    Mailster-feliratkozó és -kampány esetén a bővítmény aláírt üzenetben szól a köztes rendszernek
-   (`POST https://iroda.felfedezok.hu/api/hid/events`): csak azt, hogy mi változott. Ha a köztes rendszer nem érhető el,
+   (`POST https://kikoto.felfedezok.hu/api/hid/events`): csak azt, hogy mi változott. Ha a köztes rendszer nem érhető el,
    az értesítés sorba kerül, és a WP-cron ötpercenként újrapróbálja.
 2. **Lekérés.** A köztes rendszer az értesítés után aláírt kéréssel lekéri a tételt
    (`/wp-json/felfedezok-hid/v1/orders?ids=…` stb.), és beolvassa.
@@ -39,7 +39,7 @@ Első alkalommal a WordPressben be kell kapcsolni.
 **explorersshop.hu** (másik szerver): a `felfedezok-hid.zip` feltöltése a Bővítmények > Új hozzáadása > Bővítmény feltöltése menüben.
 
 Beállítás mindkét oldalon: WooCommerce > Felfedezők híd
-- a köztes rendszer címe: `https://iroda.felfedezok.hu`
+- a köztes rendszer címe: `https://kikoto.felfedezok.hu`
 - az oldal azonosítója: `felfedezok.hu` / `explorersshop.hu`
 - a közös titkos kulcs (vagy a wp-config.php-ban: `define('FZHID_SECRET', '…');`)
 - „Azonnali értesítés” bekapcsolva, majd „Kapcsolat tesztelése”.

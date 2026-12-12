@@ -10,8 +10,8 @@ közös nyilvántartása. Laravel 13 + Filament 5 + MySQL.
 
 ## Első telepítés (hugo.webtag.online, felfedezok fiók)
 
-1. **Aldomain** a cPanelben: `iroda.felfedezok.hu`, a dokumentumgyökér `~/iroda/public`.
-   Tesztpéldánynak ugyanígy: `teszt-iroda.felfedezok.hu` → `~/teszt-iroda/public`.
+1. **Aldomain** a cPanelben: `kikoto.felfedezok.hu`, a dokumentumgyökér `~/iroda/public`.
+   Tesztpéldánynak ugyanígy: `teszt-kikoto.felfedezok.hu` → `~/teszt-iroda/public`.
 2. **Adatbázis** a cPanel MySQL-varázslóval: `felfedezok_koztes` adatbázis és felhasználó, minden jog.
 3. **PHP 8.3 vagy újabb** az aldomainhez (MultiPHP Manager), bővítmények: `intl`, `pdo_mysql`, `mbstring`, `zip`.
 4. **Deploy-kulcs**: a fiókban `ssh-keygen -t ed25519 -f ~/.ssh/koztes_deploy`, a nyilvános kulcsot
@@ -83,6 +83,16 @@ fehér oldalsáv logóval és piros jelzősávval az aktív menüpontnál, vilá
 DM Sans betű. A színek az `app/Support/PanelTheme.php`-ban, a részletek a `resources/css/felfedezok-theme.css`-ben vannak.
 A CSS-t a `php artisan filament:assets` másolja a `public/` alá (a `deploy.sh` ezt minden frissítéskor lefuttatja).
 A logó címe a `.env`-ben átírható: `FELFEDEZOK_LOGO_URL`.
+
+## Első telepítés: kikoto.felfedezok.hu (cPanel, felfedezok fiók)
+
+Az alkalmazás a `/home/felfedezok/kikoto` mappába kerül (nem a public_html alá, hogy a .env ne legyen elérhető);
+az aldomain gyökérmappája a `kikoto/public`. A lépések a cPanel Terminálban, a `install.sh` mindent elvégez,
+amit lehet (PHP- és bővítményellenőrzés, Composer, .env, adatbázis uapi-val, migráció, gyorsítótárak).
+
+    bash install.sh
+
+Frissítés később: `bash deploy.sh`.
 
 ## Webshop-összekötés és az eddigi adatok átvétele
 

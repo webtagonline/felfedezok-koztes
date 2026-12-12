@@ -34,6 +34,7 @@ class IrodaPanelProvider extends PanelProvider
             ->navigationGroups([
                 NavigationGroup::make('Túrák'),
                 NavigationGroup::make('Pénzügy'),
+                NavigationGroup::make('Hírlevél'),
                 NavigationGroup::make('Beállítások')->collapsed(),
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')

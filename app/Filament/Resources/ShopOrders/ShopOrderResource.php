@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Filament\Resources\ShopOrders;
+
+use App\Filament\Resources\ShopOrders\Pages\ListShopOrders;
+use App\Models\ShopOrder;
+use BackedEnum;
+use Filament\Forms\Components\DatePicker;
+use Filament\Resources\Resource;
+use Filament\Tables\Columns\Summarizers\Sum;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use UnitEnum;
+
+/** Webshop-rendelések, amelyek nem túrák (felszerelés, explorersshop.hu): csak megtekintésre, oldalanként szűrhetően. */
+class ShopOrderResource extends Resource
+{
+    protected static ?string $model = ShopOrder::class;
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-shopping-bag';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Pénzügy';
+
+    protected static ?string $modelLabel = 'webshop-rendelés';
+
+    protected static ?string $pluralModelLabel = 'webshop-rendelések';
+
+    protected static ?string $navigationLabel = 'Webshop-rendelések';
+
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->defaultSort('ordered_at', 'desc')
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('person'))
+            ->columns([
+                TextColumn::make('ordered_at')->label('Dátum')->dateTime('Y.m.d. H:i')->sortable(),
+                TextColumn::make('number')->label('Rendelés')->searchable()
+                    ->description(fn (ShopOrder $record) => $record->source_site),
+                TextColumn::make('person.email')->label('Vevő')->searchable()
+                    ->description(fn (ShopOrder $record) => $record->person?->full_name),
+                TextColumn::make('items')->label('Tételek')->wrap()
+                    ->formatStateUsing(fn ($state, ShopOrder $record) => collect($record->items)->map(fn ($i) => $i['quantity'].' × '.$i['name'])->implode(', ')),
+                TextColumn::make('status')->label('Állapot')->badge(),
+                TextColumn::make('total')->label('Összeg')->money('HUF', locale: 'hu', decimalPlaces: 0)->alignEnd()
+                    ->summarize(Sum::make()->label('Összesen')->money('HUF', locale: 'hu', decimalPlaces: 0)),
+                TextColumn::make('invoice_number')->label('Számla')->placeholder('–')->toggleable(),
+            ])
+            ->filters([
+                SelectFilter::make('source_site')->label('Oldal')
+                    ->options(fn () => array_combine(array_keys(config('hid.sites')), array_keys(config('hid.sites')))),
+                SelectFilter::make('status')->label('Állapot')->options([
+                    'processing' => 'Feldolgozás alatt', 'completed' => 'Teljesítve', 'on-hold' => 'Várakozik',
+                    'pending' => 'Fizetésre vár', 'cancelled' => 'Törölve', 'refunded' => 'Visszatérítve', 'failed' => 'Sikertelen',
+                ]),
+                Filter::make('idoszak')->label('Időszak')
+                    ->form([
+                        DatePicker::make('from')->label('Ettől'),
+                        DatePicker::make('until')->label('Eddig'),
+                    ])
+                    ->query(fn (Builder $query, array $data) => $query
+                        ->when($data['from'] ?? null, fn (Builder $q, $d) => $q->whereDate('ordered_at', '>=', $d))
+                        ->when($data['until'] ?? null, fn (Builder $q, $d) => $q->whereDate('ordered_at', '<=', $d))),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ListShopOrders::route('/')];
+    }
+}

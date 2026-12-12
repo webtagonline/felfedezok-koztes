@@ -27,7 +27,7 @@ class Tour extends Model
     ];
 
     protected $fillable = [
-        'tour_family_id', 'location_id', 'woo_product_id', 'source_site', 'code', 'name', 'type', 'is_sea',
+        'tour_family_id', 'location_id', 'woo_product_id', 'woo_status', 'woo_url', 'woo_modified_at', 'woo_categories', 'source_site', 'code', 'name', 'type', 'is_sea',
         'level_min', 'level_max', 'difficulty', 'start_date', 'end_date', 'registration_deadline',
         'capacity_min', 'capacity_max', 'price_full', 'deposit_amount',
         'installment_deadline', 'status', 'meeting_point', 'meeting_time', 'accommodation', 'meals',
@@ -48,6 +48,8 @@ class Tour extends Model
             'registration_deadline' => 'date',
             'installment_deadline' => 'date',
             'accommodation_pay_mode' => PayMode::class,
+            'woo_modified_at' => 'datetime',
+            'woo_categories' => 'array',
         ];
     }
 

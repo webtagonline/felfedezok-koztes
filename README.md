@@ -84,3 +84,25 @@ DM Sans betű. A színek az `app/Support/PanelTheme.php`-ban, a részletek a `re
 A CSS-t a `php artisan filament:assets` másolja a `public/` alá (a `deploy.sh` ezt minden frissítéskor lefuttatja).
 A logó címe a `.env`-ben átírható: `FELFEDEZOK_LOGO_URL`.
 
+## Webshop-összekötés és az eddigi adatok átvétele
+
+A `bridge/felfedezok-hid` WordPress-bővítmény hozza át automatikusan a túrákat, rendeléseket, befizetéseket,
+résztvevői adatlapokat és a Mailster-adatokat (részletek: `bridge/README.md`).
+
+1. Titkos kulcs készítése: `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`
+2. A `.env`-be: `HID_FELFEDEZOK_SECRET=…` (és ha az explorersshop.hu is csatlakozik: `HID_EXPLORERSSHOP_SECRET=…`)
+3. A WordPressben (WooCommerce > Felfedezők híd) ugyanez a kulcs, a köztes rendszer címe és az oldal azonosítója; „Kapcsolat tesztelése”.
+4. Ellenőrzés innen: `php artisan hid:status`
+5. Próbafuttatás, semmit nem ment: `php artisan hid:migrate --dry-run`
+6. Az eddigi adatok átvétele: `php artisan hid:migrate` – bármikor megismételhető, nem duplikál.
+
+Ezután a változások maguktól jönnek: azonnal az értesítésekkel, és negyedóránként a `hid:sync` ellenőrzi, hogy semmi nem maradt-e ki.
+Az állapot a felületen: Beállítások > Webshop-összekötés („Szinkron most” gomb is van).
+
+Mi honnan jön:
+- **túra**: a dátummal kezdődő nevű WooCommerce-termék (név, időpont, ár, előleg, kategóriák → típus, tengeri, szint). Az iroda saját beállításait (minimum, túravezetők, szállás, megjegyzések) nem írja felül.
+- **jelentkezés és befizetés**: a rendelés túratétele (ügyfél + túra = egy jelentkezés; előleg, 2. részlet, teljes díj külön befizetés; visszatérítés negatív tétel). Lemondott rendelés befizetése törlődik.
+- **résztvevő**: a `rendeles` tábla sora (Adatlap azonosító szerint); a klubhajót, szobát, transzfert, elbírálást az iroda állítja, azt a webshop nem írja felül.
+- **bérlet**: a bérlettermék rendelése; minden más (felszerelés, explorersshop.hu) a Webshop-rendelések közé kerül.
+- **hírlevél**: Mailster-listák, -feliratkozók, -kampányok eredményekkel (csak megtekintés); az ügyfél hírlevél-jelzője a feliratkozásból frissül.
+

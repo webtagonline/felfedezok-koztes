@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Participant extends Model
 {
     protected $fillable = [
-        'registration_id', 'person_id', 'legacy_rendeles_id', 'name', 'email', 'phone', 'age_group', 'weight_band',
+        'registration_id', 'person_id', 'legacy_rendeles_id', 'source_checksum', 'training_data', 'name', 'email', 'phone', 'age_group', 'weight_band',
         'height_cm', 'boat', 'can_swim', 'kayaked_before', 'experience', 'emergency_name', 'emergency_phone',
         'health_note', 'medical_consent', 'declarations', 'referral', 'role', 'own_boat', 'form_completed', 'attended',
         'assigned_boat_id', 'days_attending', 'transfer_requested', 'transfer_from', 'transfer_fee', 'transfer_pay_mode',
@@ -28,6 +28,7 @@ class Participant extends Model
             'health_note' => 'encrypted',
             'health_review' => HealthReview::class,
             'health_review_note' => 'encrypted',
+            'training_data' => 'encrypted:array',
             'transfer_requested' => 'boolean',
             'transfer_paid' => 'boolean',
             'transfer_pay_mode' => PayMode::class,

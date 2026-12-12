@@ -1,0 +1,293 @@
+<?php
+
+namespace App\Services\Hid;
+
+use App\Enums\PaymentGateway;
+use App\Enums\PaymentType;
+use App\Enums\RegistrationStatus;
+use App\Models\Pass;
+use App\Models\Payment;
+use App\Models\Registration;
+use App\Models\ShopOrder;
+use App\Models\Tour;
+use Closure;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * WooCommerce-rendelés beolvasása.
+ *  - Túratétel → jelentkezés (ügyfél + túra) és befizetés (rendelési tételenként egy), visszatérítés negatív befizetésként.
+ *  - Bérlet → bérlet az ügyfélnél; minden más (felszerelés, explorersshop.hu) → SHOP-rendelés.
+ * Többször lefuttatva is ugyanazt az eredményt adja (a WooCommerce-azonosítók alapján frissít).
+ */
+class OrderImporter
+{
+    /** @var Closure(int): ?Tour|null Hiányzó túratermék lekérése és beolvasása (értesítés vagy migráció közben). */
+    private ?Closure $productFetcher = null;
+
+    public function withProductFetcher(?Closure $fetcher): static
+    {
+        $this->productFetcher = $fetcher;
+
+        return $this;
+    }
+
+    /** @return array{registrations: int, payments: int, shop: int, passes: int, skipped: int} */
+    public function import(array $order, string $site): array
+    {
+        $stats = ['registrations' => 0, 'payments' => 0, 'shop' => 0, 'passes' => 0, 'skipped' => 0];
+        $toursSite = (bool) config("hid.sites.{$site}.tours");
+
+        DB::transaction(function () use ($order, $site, $toursSite, &$stats) {
+            $status = (string) ($order['status'] ?? '');
+            $isPaid = in_array($status, config('hid.paid_statuses'), true) || in_array($status, config('hid.refunded_statuses'), true);
+            $isAwaiting = in_array($status, config('hid.awaiting_statuses'), true);
+            $isCancelled = in_array($status, config('hid.cancelled_statuses'), true);
+
+            $person = PersonResolver::fromBilling($order['billing'] ?? [], (int) ($order['customer_id'] ?? 0), $site);
+            $shopItems = [];
+            $touched = [];
+
+            foreach ($order['items'] ?? [] as $item) {
+                $tour = $toursSite ? $this->tourFor((int) $item['product_id']) : null;
+
+                if (! $tour) {
+                    $productType = $toursSite ? $this->guessType($item) : null;
+                    if ($productType === 'berlet' && $person && $isPaid) {
+                        $this->pass($order, $item, $person->id);
+                        $stats['passes']++;
+                    } else {
+                        $shopItems[] = $item;
+                    }
+
+                    continue;
+                }
+
+                if (! $person) {
+                    $stats['skipped']++;
+
+                    continue;
+                }
+
+                $existing = Registration::where('person_id', $person->id)->where('tour_id', $tour->id)->first();
+
+                // Lemondott vagy sikertelen rendelés: a tételhez tartozó befizetés törlődik, új jelentkezés nem jön létre.
+                if (! $isPaid && ! $isAwaiting) {
+                    Payment::where('woo_item_id', $item['id'])->delete();
+                    if ($existing) {
+                        $touched[$existing->id] = $existing;
+                    }
+                    $stats['skipped']++;
+
+                    continue;
+                }
+
+                $registration = $existing ?? Registration::create([
+                    'person_id' => $person->id,
+                    'tour_id' => $tour->id,
+                    'headcount' => max(1, (int) $item['quantity']),
+                    'status' => RegistrationStatus::Eloleg,
+                    'source_channel' => $site,
+                    'customer_note' => ($order['customer_note'] ?? '') ?: null,
+                ]);
+                $stats['registrations'] += $existing ? 0 : 1;
+
+                $type = $this->paymentType($item);
+
+                // Az előleg vagy a teljes díj tétele mondja meg, hány helyet foglalt; a 2. részletnél ez nem változik.
+                if (in_array($type, [PaymentType::Eloleg, PaymentType::Teljes], true) && (int) $item['quantity'] > $registration->headcount) {
+                    $registration->headcount = (int) $item['quantity'];
+                }
+
+                $discount = (int) round(max(0, (float) $item['subtotal'] - (float) $item['total']));
+                if ($discount > $registration->discount_total) {
+                    $registration->discount_total = $discount;
+                }
+
+                if (! $registration->customer_note && ! empty($order['customer_note'])) {
+                    $registration->customer_note = $order['customer_note'];
+                }
+                $registration->save();
+
+                if ($isPaid) {
+                    Payment::updateOrCreate(['woo_item_id' => (int) $item['id']], [
+                        'registration_id' => $registration->id,
+                        'woo_order_id' => (int) $order['id'],
+                        'source_site' => $site,
+                        'type' => $type,
+                        'gateway' => $this->gateway($order),
+                        'amount' => (int) round((float) $item['total'] + (float) $item['total_tax']),
+                        'paid_at' => $this->date($order['date_paid'] ?? null) ?? $this->date($order['date_created'] ?? null),
+                        'woo_status' => $status,
+                        'invoice_number' => $this->invoiceNumber($order),
+                        'invoice_url' => $this->invoiceUrl($order),
+                    ]);
+                    $stats['payments']++;
+                } else {
+                    // Fizetésre vár (pl. átutalás): a jelentkezés megvan, befizetés még nincs.
+                    Payment::where('woo_item_id', $item['id'])->delete();
+                }
+
+                $touched[$registration->id] = $registration;
+            }
+
+            // Visszatérítések: negatív befizetés az első túrás jelentkezésen.
+            $refundTarget = reset($touched) ?: null;
+            foreach ($order['refunds'] ?? [] as $refund) {
+                if (! $refundTarget) {
+                    break;
+                }
+                Payment::updateOrCreate(['woo_refund_id' => (int) $refund['id']], [
+                    'registration_id' => $refundTarget->id,
+                    'woo_order_id' => (int) $order['id'],
+                    'source_site' => $site,
+                    'type' => PaymentType::Teljes,
+                    'gateway' => $this->gateway($order),
+                    'amount' => -1 * (int) round(abs((float) $refund['amount'])),
+                    'paid_at' => $this->date($refund['date'] ?? null),
+                    'woo_status' => 'refund',
+                    'note' => trim('Visszatérítés '.($refund['reason'] ?? '')),
+                ]);
+            }
+
+            foreach ($touched as $registration) {
+                $this->refreshStatus($registration->fresh(), $status);
+            }
+
+            if ($shopItems || ! $toursSite) {
+                ShopOrder::updateOrCreate(
+                    ['source_site' => $site, 'woo_order_id' => (int) $order['id']],
+                    [
+                        'number' => $order['number'] ?? null,
+                        'person_id' => $person?->id,
+                        'status' => $status,
+                        'currency' => $order['currency'] ?? 'HUF',
+                        'total' => $toursSite ? array_sum(array_map(fn ($i) => (float) $i['total'] + (float) $i['total_tax'], $shopItems)) : (float) ($order['total'] ?? 0),
+                        'total_refunded' => (float) ($order['total_refunded'] ?? 0),
+                        'payment_method' => $order['payment_method_title'] ?? $order['payment_method'] ?? null,
+                        'ordered_at' => $this->date($order['date_created'] ?? null),
+                        'paid_at' => $this->date($order['date_paid'] ?? null),
+                        'items' => array_map(fn ($i) => [
+                            'product_id' => $i['product_id'], 'name' => $i['name'], 'quantity' => $i['quantity'],
+                            'total' => round((float) $i['total'] + (float) $i['total_tax'], 2),
+                        ], $toursSite ? $shopItems : ($order['items'] ?? [])),
+                        'coupons' => $order['coupons'] ?? [],
+                        'invoice_number' => $this->invoiceNumber($order),
+                    ],
+                );
+                $stats['shop']++;
+            }
+        });
+
+        return $stats;
+    }
+
+    /**
+     * Az automatikusan kezelt állapotokat (előleg / kifizetve) a befizetésekből számolja.
+     * A kézzel beállított állapotot (várólista, átjelentkezett) nem írja felül.
+     */
+    public function refreshStatus(Registration $registration, string $orderStatus): void
+    {
+        $auto = [RegistrationStatus::Eloleg, RegistrationStatus::Kifizetve, RegistrationStatus::Lemondva, RegistrationStatus::Visszaterites];
+        if (! in_array($registration->status, $auto, true)) {
+            return;
+        }
+
+        $paid = (int) $registration->payments()->sum('amount');
+        $hasPayments = $registration->payments()->where('amount', '>', 0)->exists();
+
+        $registration->status = match (true) {
+            in_array($orderStatus, config('hid.refunded_statuses'), true) && $paid <= 0 => RegistrationStatus::Visszaterites,
+            ! $hasPayments && in_array($orderStatus, config('hid.cancelled_statuses'), true) => RegistrationStatus::Lemondva,
+            $registration->amountDue() > 0 && $paid >= $registration->amountDue() => RegistrationStatus::Kifizetve,
+            default => RegistrationStatus::Eloleg,
+        };
+
+        if ($registration->status === RegistrationStatus::Lemondva && ! $registration->cancelled_at) {
+            $registration->cancelled_at = today();
+        }
+
+        $registration->save();
+    }
+
+    private function tourFor(int $productId): ?Tour
+    {
+        $tour = Tour::where('woo_product_id', $productId)->first();
+
+        if (! $tour && $this->productFetcher) {
+            $tour = ($this->productFetcher)($productId);
+        }
+
+        return $tour;
+    }
+
+    private function guessType(array $item): string
+    {
+        return TourMapper::type(['name' => $item['name'] ?? '', 'categories' => []]);
+    }
+
+    private function paymentType(array $item): PaymentType
+    {
+        foreach ((array) ($item['attributes'] ?? []) as $value) {
+            if ($type = TourMapper::paymentOption($value)) {
+                return PaymentType::from($type);
+            }
+        }
+
+        return PaymentType::from(TourMapper::paymentOption($item['name'] ?? '') ?? 'teljes');
+    }
+
+    private function gateway(array $order): PaymentGateway
+    {
+        $method = strtolower((string) ($order['payment_method'] ?? ''));
+
+        return match (true) {
+            str_contains($method, 'barion') => PaymentGateway::Barion,
+            str_contains($method, 'stripe') => PaymentGateway::Stripe,
+            $method === 'bacs' => PaymentGateway::Atutalas,
+            $method === 'cod' => PaymentGateway::Keszpenz,
+            (float) ($order['total'] ?? 0) <= 0 && ! empty($order['coupons']) => PaymentGateway::Kupon,
+            default => PaymentGateway::Kezi,
+        };
+    }
+
+    private function pass(array $order, array $item, int $personId): void
+    {
+        preg_match(config('hid.pass_sessions_pattern'), (string) $item['name'], $m);
+
+        Pass::updateOrCreate(
+            ['woo_order_id' => (int) $order['id'], 'person_id' => $personId, 'name' => $item['name']],
+            [
+                'total_sessions' => (int) ($m[1] ?? 0) * max(1, (int) $item['quantity']),
+                'purchased_at' => $this->date($order['date_paid'] ?? null) ?? $this->date($order['date_created'] ?? null),
+            ],
+        );
+    }
+
+    private function invoiceNumber(array $order): ?string
+    {
+        foreach ((array) ($order['invoice_meta'] ?? []) as $key => $value) {
+            if ($value !== '' && preg_match('/(name|number|szam|invoice_id)$/i', $key) && ! str_starts_with((string) $value, 'http')) {
+                return mb_substr((string) $value, 0, 190);
+            }
+        }
+
+        return null;
+    }
+
+    private function invoiceUrl(array $order): ?string
+    {
+        foreach ((array) ($order['invoice_meta'] ?? []) as $value) {
+            if (str_starts_with((string) $value, 'http')) {
+                return mb_substr((string) $value, 0, 250);
+            }
+        }
+
+        return null;
+    }
+
+    private function date(?string $value): ?Carbon
+    {
+        return $value ? Carbon::parse($value)->setTimezone(config('app.timezone')) : null;
+    }
+}

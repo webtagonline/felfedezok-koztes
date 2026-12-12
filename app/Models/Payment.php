@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 class Payment extends Model
 {
     protected $fillable = [
-        'registration_id', 'woo_order_id', 'woo_item_id', 'source_site', 'type', 'gateway',
+        'registration_id', 'woo_order_id', 'woo_item_id', 'woo_refund_id', 'woo_status', 'source_site', 'type', 'gateway',
         'amount', 'currency', 'original_amount', 'exchange_rate', 'paid_at', 'invoice_number', 'invoice_url', 'note',
     ];
 

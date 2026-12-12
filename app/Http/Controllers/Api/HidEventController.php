@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Jobs\ProcessHidEvents;
+use App\Models\HidEvent;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+
+/** A webshop értesítéseit fogadja („order 1234 megváltozott”), és sorba teszi a feldolgozáshoz. */
+class HidEventController
+{
+    public const EVENTS = ['ping', 'product', 'order', 'participants_of_order', 'participant', 'subscriber', 'campaign'];
+
+    public function __invoke(Request $request): JsonResponse
+    {
+        $site = $request->attributes->get('hid_site');
+        $events = collect($request->input('events', []))
+            ->filter(fn ($e) => is_array($e) && in_array($e['event'] ?? null, self::EVENTS, true))
+            ->take(500);
+
+        $stored = 0;
+        foreach ($events as $event) {
+            if ($event['event'] === 'ping') {
+                continue;
+            }
+
+            HidEvent::create([
+                'source_site' => $site,
+                'event' => $event['event'],
+                'object_id' => (int) ($event['id'] ?? 0),
+                'occurred_at' => isset($event['at']) ? Carbon::parse($event['at']) : now(),
+            ]);
+            $stored++;
+        }
+
+        if ($stored > 0) {
+            ProcessHidEvents::dispatch($site);
+        }
+
+        return response()->json(['ok' => true, 'received' => $stored], 202);
+    }
+}

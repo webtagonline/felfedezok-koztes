@@ -87,9 +87,10 @@ A logó címe a `.env`-ben átírható: `FELFEDEZOK_LOGO_URL`.
 ## Első telepítés: kikoto.felfedezok.hu (cPanel, felfedezok fiók)
 
 Az alkalmazás a `/home/felfedezok/kikoto` mappába kerül (nem a public_html alá, hogy a .env ne legyen elérhető);
-az aldomain gyökérmappája a `kikoto/public`. A lépések a cPanel Terminálban, a `install.sh` mindent elvégez,
-amit lehet (PHP- és bővítményellenőrzés, Composer, .env, adatbázis uapi-val, migráció, gyorsítótárak).
+az aldomain gyökérmappája a `kikoto/public`. Az adatbázist előre kell létrehozni (üresen), az install.sh csak a
+saját mappájában és ebben az adatbázisban dolgozik: nem hoz létre adatbázist, nem nyúl a PHP-hoz és a szerver más részéhez.
 
+    cp .env.example .env      # DB_DATABASE, DB_USERNAME, DB_PASSWORD kitöltése
     bash install.sh
 
 Frissítés később: `bash deploy.sh`.

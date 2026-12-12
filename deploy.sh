@@ -8,24 +8,15 @@
 # Lépések: karbantartási mód → adatbázismentés → git pull → composer install →
 # migráció → gyorsítótárak → feladatsor újraindítása → híd-bővítmény frissítése.
 #
-# cPanel alatt a PHP elérési útját a PHP_BIN változóval lehet megadni, például:
-#   PHP_BIN=/opt/cpanel/ea-php83/root/usr/bin/php ./deploy.sh
+# Csak a saját mappáját és a .env-ben megadott adatbázist érinti (előtte menti az adatbázist).
+# A WordPress bővítménymappájába csak akkor másol, ha a .env-ben a DEPLOY_WP_PLUGIN_DIR meg van adva.
+# Más PHP használata:  PHP_BIN=/opt/cpanel/ea-php84/root/usr/bin/php bash deploy.sh
 
 set -euo pipefail
 
 cd "$(dirname "$0")"
 
-# PHP: a megadott, különben az első legalább 8.3-as cPanel-PHP.
-PHP="${PHP_BIN:-}"
-if [ -z "$PHP" ]; then
-    for candidate in /opt/cpanel/ea-php85/root/usr/bin/php /opt/cpanel/ea-php84/root/usr/bin/php /opt/cpanel/ea-php83/root/usr/bin/php "$(command -v php || true)"; do
-        if [ -n "$candidate" ] && [ -x "$candidate" ] && "$candidate" -r 'exit(version_compare(PHP_VERSION, "8.3.0", ">=") ? 0 : 1);' 2>/dev/null; then
-            PHP="$candidate"
-            break
-        fi
-    done
-fi
-[ -n "$PHP" ] || { echo "Nincs legalább 8.3-as PHP (PHP_BIN=… ./deploy.sh)." >&2; exit 1; }
+PHP="${PHP_BIN:-php}"
 
 # Composer: a megadott, a cPanelé, vagy a telepítő által letöltött composer.phar.
 if [ -n "${COMPOSER_BIN:-}" ]; then

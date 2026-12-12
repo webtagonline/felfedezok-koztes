@@ -26,3 +26,6 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 composer.phar
+
+# A cPanel SSL-ellenőrzése (AutoSSL) ide ír
+/public/.well-known

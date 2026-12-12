@@ -33,7 +33,14 @@ if [ -n "${COMPOSER_BIN:-}" ]; then
 elif [ -x /opt/cpanel/composer/bin/composer ]; then
     COMPOSER=("$PHP" /opt/cpanel/composer/bin/composer)
 else
-    [ -f composer.phar ] || { "$PHP" -r "copy('https://getcomposer.org/download/latest-stable/composer.phar', 'composer.phar');"; }
+    if [ ! -s composer.phar ]; then
+        rm -f composer.phar
+        if command -v curl >/dev/null 2>&1; then
+            curl -fsSL -o composer.phar https://getcomposer.org/download/latest-stable/composer.phar || true
+        fi
+        [ -s composer.phar ] || "$PHP" -r "@copy('https://getcomposer.org/download/latest-stable/composer.phar', 'composer.phar');" || true
+        [ -s composer.phar ] || fail "Nem sikerült letölteni a Composert. Töltsd le kézzel: curl -sSL -o composer.phar https://getcomposer.org/download/latest-stable/composer.phar"
+    fi
     COMPOSER=("$PHP" composer.phar)
 fi
 echo "   ${COMPOSER[*]}"

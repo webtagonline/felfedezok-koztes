@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Tours;
 
+use App\Enums\PayMode;
 use App\Enums\Level;
 use App\Enums\TourStatus;
 use App\Enums\TourType;
@@ -10,6 +11,7 @@ use App\Filament\Resources\Tours\Pages\CreateTour;
 use App\Filament\Resources\Tours\Pages\EditTour;
 use App\Filament\Resources\Tours\Pages\ListTours;
 use App\Filament\RelationManagers\LedgerEntriesRelationManager;
+use App\Filament\Resources\Tours\RelationManagers\BookingsRelationManager;
 use App\Filament\Resources\Tours\RelationManagers\ParticipantSheetRelationManager;
 use App\Filament\Resources\Tours\RelationManagers\RegistrationsRelationManager;
 use App\Filament\RelationManagers\TasksRelationManager;
@@ -111,6 +113,17 @@ class TourResource extends Resource
                         ->maxItems(config('felfedezok.max_turavezeto', 4)),
                 ]),
 
+            Section::make('Transzfer és szállás')
+                ->description('Az alapárak; résztvevőnként az Adatlapok fülön állítható, ki kér transzfert, melyik szobában alszik, kifizette-e.')
+                ->collapsed()
+                ->columns(4)
+                ->schema([
+                    TextInput::make('transfer_price')->label('Transzfer ára / fő')->numeric()->suffix('Ft'),
+                    TextInput::make('transfer_drivers')->label('Sofőrök')->placeholder('pl. Zoli, Orsi'),
+                    TextInput::make('accommodation_price')->label('Szállás ára / fő')->numeric()->suffix('Ft'),
+                    Select::make('accommodation_pay_mode')->label('Szállás fizetése')->options(PayMode::class),
+                ]),
+
             Section::make('Egyéb')
                 ->collapsed()
                 ->columns(2)
@@ -182,6 +195,7 @@ class TourResource extends Resource
         return [
             'resztvevok' => RegistrationsRelationManager::class,
             'adatlapok' => ParticipantSheetRelationManager::class,
+            'szallasok' => BookingsRelationManager::class,
             'teendok' => TasksRelationManager::class,
             'penzugy' => LedgerEntriesRelationManager::class,
         ];

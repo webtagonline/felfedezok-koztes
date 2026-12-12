@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Kézi bevételi vagy kiadási tétel. Az összeg mindig forintban tárolódik;
- * eurós tételnél az eredeti összeg és az MNB-árfolyam is megmarad.
+ * devizás tételnél az eredeti összeg és az MNB-árfolyam is megmarad.
  */
 class LedgerEntry extends Model
 {
@@ -46,18 +46,20 @@ class LedgerEntry extends Model
         });
     }
 
-    /** Eurós tételnél az aznapi (vagy legutóbbi) MNB-árfolyamon forintosít. */
+    /** Devizás tételnél az aznapi (vagy legutóbbi) MNB-árfolyamon forintosít. */
     public function convertCurrency(): void
     {
-        if ($this->currency !== Currency::EUR || $this->original_amount === null) {
-            if ($this->currency === Currency::HUF && $this->original_amount !== null) {
-                $this->amount_huf = (int) round((float) $this->original_amount);
-            }
+        if ($this->original_amount === null) {
+            return;
+        }
+
+        if ($this->currency === null || $this->currency === Currency::HUF) {
+            $this->amount_huf = (int) round((float) $this->original_amount);
 
             return;
         }
 
-        $rate = $this->exchange_rate ?: ExchangeRate::rateFor('EUR', $this->entry_date);
+        $rate = $this->exchange_rate ?: ExchangeRate::rateFor($this->currency->value, $this->entry_date);
 
         if (! $rate) {
             throw ValidationException::withMessages([

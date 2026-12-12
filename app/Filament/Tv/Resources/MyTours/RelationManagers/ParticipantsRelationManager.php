@@ -26,13 +26,19 @@ class ParticipantsRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('name')
-            ->modifyQueryUsing(fn ($query) => $query->with('registration.person'))
+            ->modifyQueryUsing(fn ($query) => $query->with(['registration.person', 'assignedBoat']))
             ->columns([
                 TextColumn::make('name')->label('Név')->placeholder('adatlap hiányzik')
                     ->description(fn (Participant $record) => $record->phone ?: $record->registration?->person?->phone),
                 IconColumn::make('form_completed')->label('Adatlap')->boolean(),
                 IconColumn::make('own_boat')->label('Saját hajó')->boolean(),
                 TextColumn::make('boat')->label('Hajó')->placeholder('–'),
+                TextColumn::make('assignedBoat.name')->label('Klubhajó')->placeholder('–'),
+                TextColumn::make('transfer_from')->label('Transzfer')
+                    ->state(fn (Participant $record) => $record->transfer_requested ? ($record->transfer_from ?: 'igen') : null)
+                    ->placeholder('–'),
+                TextColumn::make('room')->label('Szoba')->placeholder('–'),
+                TextColumn::make('days_attending')->label('Napok')->suffix(' nap')->placeholder('teljes'),
                 ToggleColumn::make('attended')->label('Megjelent'),
             ])
             ->recordActions([
@@ -52,6 +58,8 @@ class ParticipantsRelationManager extends RelationManager
                         TextEntry::make('emergency_name')->label('Értesítendő')->placeholder('–'),
                         TextEntry::make('emergency_phone')->label('Vészhelyzeti telefon')->placeholder('–'),
                         TextEntry::make('health_note')->label('Egészségügyi megjegyzés')->placeholder('nincs'),
+                        TextEntry::make('health_review')->label('Eü. nyilatkozat elbírálása')->badge()->placeholder('még nincs elbírálva'),
+                        TextEntry::make('logistics_note')->label('Étkezés, csomagleadás, járat')->placeholder('–'),
                     ]),
             ]);
     }

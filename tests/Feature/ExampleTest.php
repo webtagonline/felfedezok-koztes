@@ -84,7 +84,7 @@ class ExampleTest extends TestCase
         $this->seed(\Database\Seeders\DemoSeeder::class);
         $office = User::where('role', UserRole::Iroda)->first();
 
-        foreach (['/', '/telitettseg', '/tours', '/registrations', '/people', '/tasks', '/naptar', '/payments', '/billingo-invoices', '/ledger-entries', '/team-events', '/guides', '/users'] as $url) {
+        foreach (['/', '/telitettseg', '/tours', '/registrations', '/people', '/tasks', '/naptar', '/payments', '/billingo-invoices', '/boats', '/ledger-entries', '/team-events', '/guides', '/users'] as $url) {
             $this->actingAs($office)->get($url)->assertOk();
         }
 
@@ -102,5 +102,29 @@ class ExampleTest extends TestCase
         $tura = \App\Models\BillingoInvoice::query()->revenue()->inMonth(now()->year, now()->month)->where('book', 'tura')->sum('gross_total_huf');
 
         $this->assertSame(100000, (int) $tura);
+    }
+
+    public function test_booking_goes_to_tour_expenses_once(): void
+    {
+        $tour = $this->tour();
+        $booking = $tour->bookings()->create(['place' => 'Valamar Baska camp', 'price' => 120000, 'currency' => 'HUF', 'status' => 'foglalva']);
+
+        $entry = $booking->recordAsExpense();
+        $booking->fresh()->recordAsExpense();
+
+        $this->assertSame(120000, $entry->amount_huf);
+        $this->assertSame(1, $tour->ledgerEntries()->count());
+    }
+
+    public function test_foreign_currency_payment_is_converted_to_huf(): void
+    {
+        $registration = $this->register($this->tour(), 'gbp@example.test');
+
+        $payment = $registration->payments()->create([
+            'type' => PaymentType::Eloleg, 'gateway' => 'atutalas', 'currency' => 'GBP',
+            'original_amount' => 100, 'exchange_rate' => 430, 'paid_at' => now(),
+        ]);
+
+        $this->assertSame(43000, $payment->amount);
     }
 }

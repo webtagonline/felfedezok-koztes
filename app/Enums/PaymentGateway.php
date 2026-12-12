@@ -11,6 +11,7 @@ enum PaymentGateway: string implements HasLabel
     case Stripe = 'stripe';
     case Kupon = 'kupon';
     case Atutalas = 'atutalas';
+    case Keszpenz = 'keszpenz';
     case Kezi = 'kezi';
 
     public function getLabel(): string
@@ -20,6 +21,7 @@ enum PaymentGateway: string implements HasLabel
             self::Stripe => 'Stripe',
             self::Kupon => 'Kupon / bérlet',
             self::Atutalas => 'Átutalás',
+            self::Keszpenz => 'Készpénz a helyszínen',
             self::Kezi => 'Kézi',
         };
     }

@@ -27,6 +27,10 @@ class DemoSeeder extends Seeder
 {
     public function run(): void
     {
+        foreach ([['Sárga Sportive', 'Sportive'], ['Valley Etain', 'Valley Etain 17.7'], ['North Shore', 'North Shore Atlantic'], ['Tiwok 1', 'Tiwok']] as [$name, $model]) {
+            \App\Models\Boat::firstOrCreate(['name' => $name], ['model' => $model, 'seats' => 'egyes']);
+        }
+
         $office = User::firstOrCreate(['email' => 'iroda@example.test'], [
             'name' => 'Iroda Teszt', 'password' => 'jelszo123', 'role' => UserRole::Iroda,
         ]);

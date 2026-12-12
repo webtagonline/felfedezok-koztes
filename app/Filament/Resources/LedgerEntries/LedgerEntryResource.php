@@ -52,9 +52,9 @@ class LedgerEntryResource extends Resource
             DatePicker::make('entry_date')->label('Dátum')->default(today())->required(),
             Select::make('currency')->label('Pénznem')->options(Currency::class)->default(Currency::HUF)->required()->live(),
             TextInput::make('original_amount')->label('Összeg')->numeric()->required(),
-            TextInput::make('exchange_rate')->label('Árfolyam (Ft/EUR)')->numeric()
+            TextInput::make('exchange_rate')->label('Árfolyam (Ft)')->numeric()
                 ->helperText('Üresen hagyva az MNB aznapi árfolyama.')
-                ->visible(fn ($get) => ($get('currency') instanceof Currency ? $get('currency')->value : $get('currency')) === 'EUR'),
+                ->visible(fn ($get) => ! in_array($get('currency') instanceof Currency ? $get('currency')->value : $get('currency'), ['HUF', null], true)),
             $withOwner ? Select::make('tour_id')->label('Túra')
                 ->relationship('tour', 'name')
                 ->getOptionLabelFromRecordUsing(fn (Tour $record) => $record->displayName())
@@ -85,7 +85,7 @@ class LedgerEntryResource extends Resource
                         ->query(fn ($query) => $query->where('direction', LedgerDirection::Kiadas->value)),
                 ]),
             TextColumn::make('original_amount')->label('Eredeti')
-                ->state(fn (LedgerEntry $record) => $record->currency === Currency::EUR ? number_format((float) $record->original_amount, 2, ',', ' ').' €' : null)
+                ->state(fn (LedgerEntry $record) => $record->currency && $record->currency !== Currency::HUF ? number_format((float) $record->original_amount, 2, ',', ' ').' '.$record->currency->symbol() : null)
                 ->placeholder('–')
                 ->toggleable(),
             $withOwner ? TextColumn::make('tour.name')->label('Túra / esemény')

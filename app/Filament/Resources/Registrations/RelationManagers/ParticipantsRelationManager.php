@@ -2,6 +2,9 @@
 
 namespace App\Filament\Resources\Registrations\RelationManagers;
 
+use App\Enums\HealthReview;
+use App\Enums\PayMode;
+use App\Models\Boat;
 use App\Models\Participant;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -45,12 +48,38 @@ class ParticipantsRelationManager extends RelationManager
                 Toggle::make('kayaked_before')->label('Kajakozott már')->inline(false),
                 Toggle::make('own_boat')->label('Saját hajóval jön')->inline(false),
             ]),
+            Section::make('Hajó, transzfer, szállás')->columns(3)->schema([
+                Select::make('assigned_boat_id')->label('Kiosztott klubhajó')
+                    ->relationship('assignedBoat', 'name', fn ($query) => $query->where('active', true)->orderBy('name'))
+                    ->getOptionLabelFromRecordUsing(fn (Boat $record) => $record->label())
+                    ->searchable()->preload(),
+                TextInput::make('days_attending')->label('Részvétel napjai')->numeric()->minValue(1)
+                    ->helperText('Csak ha nem a teljes túrán vesz részt.'),
+                Textarea::make('logistics_note')->label('Étkezés, csomagleadás, repülőjárat')->rows(2),
+                Toggle::make('transfer_requested')->label('Transzfert kér')->inline(false)->live(),
+                TextInput::make('transfer_from')->label('Honnan indul')->placeholder('Tahi, Esztergom, beszálló…')
+                    ->visible(fn ($get) => (bool) $get('transfer_requested')),
+                TextInput::make('transfer_fee')->label('Transzfer díja')->numeric()->suffix('Ft')
+                    ->visible(fn ($get) => (bool) $get('transfer_requested')),
+                Select::make('transfer_pay_mode')->label('Transzfer fizetése')->options(PayMode::class)
+                    ->visible(fn ($get) => (bool) $get('transfer_requested')),
+                Toggle::make('transfer_paid')->label('Transzfer kifizetve')->inline(false)
+                    ->visible(fn ($get) => (bool) $get('transfer_requested')),
+                TextInput::make('room')->label('Szoba / sátorhely'),
+                TextInput::make('accommodation_fee')->label('Szállás díja')->numeric()->suffix('Ft'),
+                Select::make('accommodation_pay_mode')->label('Szállás fizetése')->options(PayMode::class),
+                Toggle::make('accommodation_paid')->label('Szállás kifizetve')->inline(false),
+            ]),
             Section::make('Vészhelyzet és egészség')->columns(2)->schema([
                 TextInput::make('emergency_name')->label('Értesítendő személy'),
                 TextInput::make('emergency_phone')->label('Vészhelyzeti telefon'),
                 Textarea::make('health_note')->label('Egészségügyi megjegyzés')
                     ->helperText('Titkosítva tárolódik; a ChatGPT nem kapja meg.')
                     ->columnSpanFull(),
+                Select::make('health_review')->label('Egészségügyi nyilatkozat elbírálása')->options(HealthReview::class)
+                    ->placeholder('Még nincs elbírálva'),
+                TextInput::make('health_review_note')->label('Az elbírálás megjegyzése')
+                    ->helperText('Titkosítva tárolódik; a ChatGPT nem kapja meg.'),
                 Toggle::make('medical_consent')->label('Hozzájárult az orvosi segítség hívásához'),
                 CheckboxList::make('declarations')->label('Elfogadott nyilatkozatok')
                     ->options([
@@ -79,6 +108,7 @@ class ParticipantsRelationManager extends RelationManager
                 TextColumn::make('phone')->label('Telefon')->placeholder('–'),
                 TextColumn::make('age_group')->label('Kor')->placeholder('–'),
                 TextColumn::make('boat')->label('Hajó')->placeholder('–'),
+                TextColumn::make('assignedBoat.name')->label('Klubhajó')->placeholder('–'),
                 IconColumn::make('own_boat')->label('Saját hajó')->boolean(),
                 IconColumn::make('form_completed')->label('Adatlap')->boolean(),
                 IconColumn::make('attended')->label('Megjelent')->boolean()->placeholder('–'),

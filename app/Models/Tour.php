@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Level;
+use App\Enums\PayMode;
 use App\Enums\RegistrationStatus;
 use App\Enums\Signal;
 use App\Enums\TaskStatus;
@@ -30,6 +31,7 @@ class Tour extends Model
         'level_min', 'level_max', 'difficulty', 'start_date', 'end_date', 'registration_deadline',
         'capacity_min', 'capacity_max', 'price_full', 'deposit_amount',
         'installment_deadline', 'status', 'meeting_point', 'meeting_time', 'accommodation', 'meals',
+        'transfer_price', 'transfer_drivers', 'accommodation_price', 'accommodation_pay_mode',
         'photo_folder_url', 'group_link_url', 'notes',
     ];
 
@@ -45,6 +47,7 @@ class Tour extends Model
             'end_date' => 'date',
             'registration_deadline' => 'date',
             'installment_deadline' => 'date',
+            'accommodation_pay_mode' => PayMode::class,
         ];
     }
 
@@ -84,6 +87,11 @@ class Tour extends Model
     public function ledgerEntries(): HasMany
     {
         return $this->hasMany(LedgerEntry::class);
+    }
+
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(TourBooking::class)->orderBy('check_in');
     }
 
     public function tasks(): MorphMany

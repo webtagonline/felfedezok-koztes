@@ -31,4 +31,8 @@ return [
     */
     'max_turavezeto' => 4,
 
+
+    // Logó és favicon a panelek fejlécéhez (a felfedezok.hu saját logója).
+    'logo_url' => env('FELFEDEZOK_LOGO_URL', 'https://felfedezok.hu/wp-content/uploads/2020/12/expolerslogo.png'),
+    'favicon_url' => env('FELFEDEZOK_FAVICON_URL'),
 ];

@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Support\PanelTheme;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -10,7 +11,6 @@ use Filament\Navigation\NavigationGroup;
 use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
-use Filament\Support\Colors\Color;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -23,7 +23,7 @@ class IrodaPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
-        return $panel
+        return PanelTheme::apply($panel)
             ->default()
             ->id('iroda')
             ->path('')
@@ -31,7 +31,6 @@ class IrodaPanelProvider extends PanelProvider
             ->passwordReset()
             ->profile()
             ->brandName('Felfedezők – iroda')
-            ->colors(['primary' => Color::Red])
             ->navigationGroups([
                 NavigationGroup::make('Túrák'),
                 NavigationGroup::make('Pénzügy'),

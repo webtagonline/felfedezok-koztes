@@ -2,13 +2,13 @@
 
 namespace App\Providers\Filament;
 
+use App\Support\PanelTheme;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
-use Filament\Support\Colors\Color;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -21,13 +21,12 @@ class TuravezetoPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
-        return $panel
+        return PanelTheme::apply($panel)
             ->id('tv')
             ->path('tv')
             ->login()
             ->passwordReset()
             ->brandName('Felfedezők – túravezetők')
-            ->colors(['primary' => Color::Sky])
             ->topNavigation()
             ->discoverResources(in: app_path('Filament/Tv/Resources'), for: 'App\\Filament\\Tv\\Resources')
             ->middleware([

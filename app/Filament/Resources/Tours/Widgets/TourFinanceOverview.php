@@ -30,13 +30,15 @@ class TourFinanceOverview extends StatsOverviewWidget
 
         return [
             Stat::make('Létszám', $tour->confirmedHeadcount().($tour->capacity_max ? ' / '.$tour->capacity_max : ''))
+                ->icon('heroicon-s-user-group')
                 ->description('Minimum: '.$tour->minimum().' fő')
                 ->color($tour->signal()->getColor()),
-            Stat::make('Befolyt befizetés', Money::huf($paid)),
-            Stat::make('Kézi bevétel', Money::huf($manualIncome))->description('szállás, transzport, egyéb'),
+            Stat::make('Befolyt befizetés', Money::huf($paid))->icon('heroicon-s-credit-card'),
+            Stat::make('Kézi bevétel', Money::huf($manualIncome))->icon('heroicon-s-arrow-trending-up')->description('szállás, transzport, egyéb'),
             Stat::make('Kiadás', Money::huf($expenses))
+                ->icon('heroicon-s-arrow-trending-down')
                 ->description('Számított túravezetői díj: '.Money::huf($guideFee)),
-            Stat::make('Eredmény', Money::huf($result))->color($result >= 0 ? 'success' : 'danger'),
+            Stat::make('Eredmény', Money::huf($result))->icon('heroicon-s-banknotes')->color($result >= 0 ? 'success' : 'danger'),
         ];
     }
 }

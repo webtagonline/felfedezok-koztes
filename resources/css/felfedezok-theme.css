@@ -1,0 +1,321 @@
+/*
+ * Felfedezők – köztes rendszer felülete.
+ * A Horizon UI admin-sablon (Figma) megjelenése a felfedezok.hu pirosával (#f9001f).
+ * Rétegen kívüli CSS, ezért felülírja a Filament @layer-ben lévő alapstílusait.
+ * Csak világos módra készült; a panelek sötét módja ki van kapcsolva.
+ */
+
+:root {
+    --fz-brand: #f9001f;
+    --fz-brand-hover: #d9001b;
+    --fz-brand-soft: #fff0f2;
+    --fz-navy: #2b3674;
+    --fz-muted: #a3aed0;
+    --fz-muted-strong: #707eae;
+    --fz-placeholder: #8f9bba;
+    --fz-bg: #f4f7fe;
+    --fz-line: #e9edf7;
+    --fz-track: #eff4fb;
+    --fz-card-radius: 20px;
+    --fz-shadow: 14px 17px 40px 4px rgba(112, 144, 176, 0.08);
+}
+
+/* Alap */
+.fi-body {
+    background-color: var(--fz-bg);
+    color: var(--fz-navy);
+}
+
+/* Fejléc: morzsamenü + nagy cím, mint a „Pages / Tables” + „Tables” */
+.fi-breadcrumbs,
+.fi-breadcrumbs a,
+.fi-breadcrumbs span {
+    color: var(--fz-muted-strong);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.fi-header-heading {
+    color: var(--fz-navy);
+    font-size: 34px;
+    line-height: 42px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.fi-header-subheading {
+    color: var(--fz-muted-strong);
+}
+
+/* Oldalsáv: fehér, teljes magasságú, logó felül, aktív menüpontnál piros jelzősáv jobbra */
+@media (min-width: 1024px) {
+    .fi-body:not(.fi-body-has-top-navigation) .fi-sidebar {
+        top: 0;
+        height: 100dvh;
+        z-index: 30;
+        background-color: #fff;
+        box-shadow: var(--fz-shadow);
+    }
+
+    .fi-body-has-topbar:not(.fi-body-has-top-navigation) .fi-sidebar-header {
+        display: flex;
+        height: 130px;
+        background: #fff;
+        box-shadow: none;
+        border-bottom: 1px solid var(--fz-line);
+    }
+
+    /* A topbar az oldalsáv mellett kezdődik, a logó ott nem kell */
+    .fi-body-has-navigation:not(.fi-body-has-top-navigation) .fi-topbar-ctn {
+        padding-inline-start: var(--sidebar-width);
+    }
+
+    .fi-body-has-navigation:not(.fi-body-has-top-navigation) .fi-topbar .fi-logo {
+        display: none;
+    }
+}
+
+.fi-sidebar-header .fi-logo {
+    margin-inline: auto;
+}
+
+.fi-sidebar-nav {
+    padding-inline-end: 0;
+}
+
+.fi-sidebar-group-label {
+    color: var(--fz-muted-strong);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.fi-sidebar-item-btn,
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn,
+.fi-sidebar-item.fi-sidebar-item-has-url > .fi-sidebar-item-btn:hover,
+.fi-sidebar-item.fi-sidebar-item-has-url > .fi-sidebar-item-btn:focus-visible {
+    position: relative;
+    background-color: transparent;
+    border-radius: 0;
+    padding-block: 0.55rem;
+}
+
+.fi-sidebar-item-label {
+    color: var(--fz-muted);
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+}
+
+.fi-sidebar-item-icon {
+    color: var(--fz-muted);
+}
+
+.fi-sidebar-item-btn:hover .fi-sidebar-item-label,
+.fi-sidebar-item-btn:hover .fi-sidebar-item-icon {
+    color: var(--fz-navy);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-label {
+    color: var(--fz-navy);
+    font-weight: 700;
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-icon {
+    color: var(--fz-brand);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn::after {
+    content: '';
+    position: absolute;
+    inset-inline-end: 0;
+    top: 50%;
+    width: 4px;
+    height: 36px;
+    border-radius: 25px;
+    background-color: var(--fz-brand);
+    transform: translateY(-50%);
+}
+
+/* Felső sáv: átlátszó, jobb oldalon fehér „pirula” a keresővel és a felhasználói menüvel */
+.fi-topbar {
+    background-color: transparent;
+    box-shadow: none;
+}
+
+.fi-topbar-end {
+    background-color: #fff;
+    border-radius: 30px;
+    box-shadow: var(--fz-shadow);
+    padding: 0.5rem 0.625rem;
+    gap: 0.75rem;
+}
+
+.fi-topbar-end .fi-input-wrp {
+    background-color: var(--fz-bg);
+    border-radius: 49px;
+    box-shadow: none;
+}
+
+/* Kártyák: szekció, táblázat, statisztika, fülek – 20 px lekerekítés, puha árnyék, keret nélkül */
+.fi-section:not(.fi-section-not-contained),
+.fi-ta-ctn,
+.fi-wi-stats-overview-stat,
+.fi-fo-tabs,
+.fi-in-tabs {
+    border-radius: var(--fz-card-radius);
+    background-color: #fff;
+    box-shadow: var(--fz-shadow);
+}
+
+.fi-section-header-heading {
+    color: var(--fz-navy);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.fi-section-header-description {
+    color: var(--fz-muted-strong);
+}
+
+/* Statisztika-csempe (Small_Earnings): kerek ikon balra, halvány címke, nagy sötétkék érték */
+.fi-wi-stats-overview-stat:has(.fi-wi-stats-overview-stat-label-ctn > .fi-icon) {
+    padding-inline-start: 92px;
+    min-height: 97px;
+    display: flex;
+    align-items: center;
+}
+
+.fi-wi-stats-overview-stat-label-ctn > .fi-icon {
+    position: absolute;
+    inset-inline-start: 20px;
+    top: 50%;
+    width: 56px;
+    height: 56px;
+    padding: 15px;
+    border-radius: 50%;
+    background-color: var(--fz-bg);
+    color: var(--fz-brand);
+    transform: translateY(-50%);
+}
+
+.fi-wi-stats-overview-stat-label {
+    color: var(--fz-muted);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.fi-wi-stats-overview-stat-value {
+    color: var(--fz-navy);
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+/* Táblázatok (Complex Table): halvány fejléc, félkövér sötétkék sorok, finom elválasztók */
+.fi-ta-header-cell,
+.fi-ta-header-cell-sort-btn {
+    color: var(--fz-muted);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    background-color: #fff;
+}
+
+.fi-ta-table > thead,
+.fi-ta-table > thead > tr {
+    background-color: #fff;
+}
+
+.fi-ta-table > tbody > tr {
+    border-color: var(--fz-line);
+}
+
+.fi-ta-text-item,
+.fi-ta-text-item a {
+    color: var(--fz-navy);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.fi-ta-text-description {
+    color: var(--fz-muted-strong);
+    font-weight: 500;
+}
+
+.fi-ta-row:hover {
+    background-color: var(--fz-bg);
+}
+
+/* Fülek */
+.fi-tabs {
+    background-color: #fff;
+    border-radius: var(--fz-card-radius);
+    box-shadow: var(--fz-shadow);
+}
+
+.fi-tabs-item-label {
+    color: var(--fz-muted-strong);
+    font-weight: 500;
+}
+
+.fi-tabs-item.fi-active .fi-tabs-item-label {
+    color: var(--fz-brand);
+    font-weight: 700;
+}
+
+/* Gombok és mezők */
+.fi-btn {
+    border-radius: 12px;
+    font-weight: 700;
+}
+
+.fi-input-wrp {
+    border-radius: 16px;
+}
+
+.fi-input-wrp input::placeholder,
+.fi-input-wrp textarea::placeholder {
+    color: var(--fz-placeholder);
+}
+
+/* Modális ablakok és legördülők */
+.fi-modal-window,
+.fi-dropdown-panel {
+    border-radius: var(--fz-card-radius);
+}
+
+/* Belépés (Sign In) */
+.fi-simple-layout {
+    background-color: var(--fz-bg);
+}
+
+.fi-simple-main {
+    border-radius: var(--fz-card-radius);
+    box-shadow: var(--fz-shadow);
+}
+
+.fi-simple-header-heading {
+    color: var(--fz-navy);
+    font-size: 36px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+/* Saját nézetek (Telítettség, Naptár) közös elemei */
+.fz-card {
+    background-color: #fff;
+    border-radius: var(--fz-card-radius);
+    box-shadow: var(--fz-shadow);
+}
+
+.fz-muted {
+    color: var(--fz-muted);
+}
+
+.fz-navy {
+    color: var(--fz-navy);
+}

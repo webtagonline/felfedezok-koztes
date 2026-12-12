@@ -15,29 +15,29 @@
     </div>
 
     @foreach ($this->months() as $month)
-        <section>
-            <h2 style="font-size:1.1rem; font-weight:700; margin:8px 0;">
+        <section class="fz-card" style="padding:20px 24px;">
+            <h2 class="fz-navy" style="font-size:20px; font-weight:700; letter-spacing:-0.02em; margin:0 0 12px;">
                 {{ $month['date']->year }}. {{ $honapNevek[$month['date']->month - 1] }}
-                <span style="font-weight:400; opacity:.6; font-size:0.85rem;">· {{ count($month['tours']) }} túra</span>
+                <span class="fz-muted" style="font-weight:500; font-size:14px;">· {{ count($month['tours']) }} túra</span>
             </h2>
 
             @forelse ($month['tours'] as $tour)
                 @php
-                    $bg = $tour['ok'] ? '#dcfce7' : '#fee2e2';
-                    $fg = $tour['ok'] ? '#166534' : '#991b1b';
-                    $border = $tour['ok'] ? '#16a34a' : '#dc2626';
+                    $bg = $tour['ok'] ? '#e6f8ef' : '#fff0f2';
+                    $fg = $tour['ok'] ? '#05a660' : '#f9001f';
                 @endphp
-                <a href="{{ $tour['url'] }}" style="display:grid; grid-template-columns:110px 1fr 160px 90px; gap:12px; align-items:center; background:{{ $bg }}; color:{{ $fg }}; border-left:4px solid {{ $border }}; border-radius:6px; padding:8px 12px; margin-bottom:6px; text-decoration:none;">
-                    <span style="font-weight:600;">{{ $tour['dates'] }}</span>
+                <a href="{{ $tour['url'] }}" style="display:grid; grid-template-columns:12px 110px 1fr 170px 90px; gap:14px; align-items:center; padding:12px 4px; border-top:1px solid #e9edf7; text-decoration:none; font-size:14px; letter-spacing:-0.02em;">
+                    <span style="width:10px; height:10px; border-radius:50%; background:{{ $fg }};"></span>
+                    <span class="fz-navy" style="font-weight:700;">{{ $tour['dates'] }}</span>
                     <span>
-                        <strong>{{ $tour['name'] }}</strong>
-                        <span style="opacity:.7; font-size:0.8rem;"> · {{ $tour['type'] }}@if ($tour['guides']) · {{ $tour['guides'] }}@endif</span>
+                        <span class="fz-navy" style="font-weight:700;">{{ $tour['name'] }}</span>
+                        <span class="fz-muted" style="font-weight:500;"> · {{ $tour['type'] }}@if ($tour['guides']) · {{ $tour['guides'] }}@endif</span>
                     </span>
-                    <span style="font-size:0.85rem;"><strong>{{ $tour['headcount'] }} fő</strong> · min. {{ $tour['minimum'] }}@if ($tour['maximum']) · max. {{ $tour['maximum'] }}@endif</span>
-                    <span style="font-size:0.8rem; text-align:right;">@if ($tour['tasks'] > 0){{ $tour['tasks'] }} teendő @endif</span>
+                    <span><span style="background:{{ $bg }}; color:{{ $fg }}; border-radius:10px; padding:3px 10px; font-weight:700;">{{ $tour['headcount'] }} fő</span> <span class="fz-muted" style="font-weight:500;">min. {{ $tour['minimum'] }}@if ($tour['maximum']) · max. {{ $tour['maximum'] }}@endif</span></span>
+                    <span style="text-align:right; color:#f9001f; font-weight:500;">@if ($tour['tasks'] > 0){{ $tour['tasks'] }} teendő @endif</span>
                 </a>
             @empty
-                <div style="opacity:.6; font-size:0.85rem; margin-bottom:6px;">Nincs túra ebben a hónapban.</div>
+                <div class="fz-muted" style="font-size:14px; font-weight:500;">Nincs túra ebben a hónapban.</div>
             @endforelse
         </section>
     @endforeach

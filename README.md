@@ -75,3 +75,12 @@ A `DemoSeeder` bemutató túrákat, vendégeket és két tesztfiókot hoz létre
 
 A résztvevők egészségügyi megjegyzése titkosítva tárolódik (`APP_KEY`), és nem kerül ki az MCP-végponton.
 Az `APP_KEY` elvesztése esetén ez az adat nem olvasható vissza: a `.env` legyen benne a szervermentésben.
+
+## Megjelenés
+
+A két panel a Horizon UI admin-sablon (Figma) elrendezését követi, a felfedezok.hu kiemelő pirosával (`#f9001f`):
+fehér oldalsáv logóval és piros jelzősávval az aktív menüpontnál, világos szürkéskék háttér, 20 px-es lekerekített kártyák,
+DM Sans betű. A színek az `app/Support/PanelTheme.php`-ban, a részletek a `resources/css/felfedezok-theme.css`-ben vannak.
+A CSS-t a `php artisan filament:assets` másolja a `public/` alá (a `deploy.sh` ezt minden frissítéskor lefuttatja).
+A logó címe a `.env`-ben átírható: `FELFEDEZOK_LOGO_URL`.
+

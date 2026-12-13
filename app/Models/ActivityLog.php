@@ -36,6 +36,7 @@ class ActivityLog extends Model
         'mcp_read' => 'ChatGPT lekérdezés',
         'mcp_write' => 'ChatGPT rögzítés',
         'mcp_revoke' => 'ChatGPT-kapcsolat bontása',
+        'merged' => 'Összevonás',
         'error' => 'Hiba',
     ];
 

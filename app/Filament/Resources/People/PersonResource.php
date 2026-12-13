@@ -17,6 +17,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -51,6 +52,10 @@ class PersonResource extends Resource
             TextInput::make('last_name')->label('Vezetéknév'),
             TextInput::make('first_name')->label('Keresztnév'),
             TextInput::make('phone')->label('Telefon'),
+            TextEntry::make('aliases_list')
+                ->label('További e-mail-címek (összevont ügyfelekből)')
+                ->state(fn (?Person $record) => $record?->aliases()->pluck('email')->implode(', ') ?: null)
+                ->visible(fn (?Person $record) => $record?->aliases()->exists() ?? false),
         ];
     }
 

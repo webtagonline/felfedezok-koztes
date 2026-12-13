@@ -15,7 +15,7 @@ class PersonResolver
             return null;
         }
 
-        $person = Person::firstOrNew(['email' => $email]);
+        $person = Person::findByEmail($email) ?? new Person(['email' => $email]);
 
         if (! $person->exists) {
             $person->source_site = $site;

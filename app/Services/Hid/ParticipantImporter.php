@@ -92,7 +92,7 @@ class ParticipantImporter
 
         // Fizetésre váró rendelésnél még nincs befizetés: ügyfél + túra alapján.
         $tour = Tour::where('woo_product_id', $productId)->first();
-        $person = Person::where('email', Str::lower(trim((string) ($row['email'] ?? ''))))->first();
+        $person = Person::findByEmail($row['email'] ?? null);
 
         return $tour && $person
             ? Registration::where('tour_id', $tour->id)->where('person_id', $person->id)->first()

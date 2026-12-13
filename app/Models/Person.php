@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** A vevő: egy személy egy rekord, kulcsa a kisbetűs e-mail-cím. */
+/** A vevő: egy személy egy rekord, kulcsa a kisbetűs e-mail-cím (összevonás után további címek: aliases). */
 class Person extends Model
 {
     use LogsActivity;
@@ -54,5 +54,24 @@ class Person extends Model
     public function entitlements(): HasMany
     {
         return $this->hasMany(PassEntitlement::class);
+    }
+
+    /** További e-mail-címek (összevont ügyfelek címei). */
+    public function aliases(): HasMany
+    {
+        return $this->hasMany(PersonEmail::class);
+    }
+
+    /** Ügyfél keresése e-mail-cím alapján: a saját címe vagy egy összevont ügyfél címe. */
+    public static function findByEmail(?string $email): ?self
+    {
+        $email = mb_strtolower(trim((string) $email));
+
+        if ($email === '') {
+            return null;
+        }
+
+        return static::query()->where('email', $email)->first()
+            ?? PersonEmail::query()->where('email', $email)->first()?->person;
     }
 }

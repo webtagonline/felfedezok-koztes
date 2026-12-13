@@ -223,7 +223,7 @@ class SyncService
 
         foreach ($this->client->pages('/customers', [], 200) as $customer) {
             $stats['seen']++;
-            $person = Person::where('email', mb_strtolower(trim((string) $customer['email'])))->first();
+            $person = Person::findByEmail($customer['email']);
             if (! $person) {
                 continue;
             }

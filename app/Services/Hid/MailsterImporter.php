@@ -28,7 +28,7 @@ class MailsterImporter
     public function subscriber(array $row, string $site): void
     {
         $email = Str::lower(trim((string) $row['email']));
-        $person = Person::where('email', $email)->first();
+        $person = Person::findByEmail($email);
         $status = (int) ($row['status'] ?? 0);
 
         NewsletterSubscriber::updateOrCreate(

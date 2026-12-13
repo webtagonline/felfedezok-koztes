@@ -97,7 +97,7 @@ class JelentkezesRogziteseTool extends KikotoTool
                 return $this->fail('Nincs ilyen azonosítójú ügyfél: '.$data['ugyfel_id'].'.');
             }
         } else {
-            $person = Person::query()->where('email', mb_strtolower(trim($data['email'])))->first();
+            $person = Person::findByEmail($data['email']);
         }
 
         if ($person && Registration::query()->where('person_id', $person->id)->where('tour_id', $tour->id)

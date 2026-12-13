@@ -84,7 +84,7 @@ class ExampleTest extends TestCase
         $this->seed(\Database\Seeders\DemoSeeder::class);
         $office = User::where('role', UserRole::Iroda)->first();
 
-        foreach (['/', '/telitettseg', '/tours', '/registrations', '/people', '/tasks', '/naptar', '/payments', '/billingo-invoices', '/boats', '/shop-orders', '/newsletter-campaigns', '/osszekotes', '/ledger-entries', '/team-events', '/guides', '/users'] as $url) {
+        foreach (['/', '/telitettseg', '/tours', '/registrations', '/people', '/tasks', '/naptar', '/payments', '/billingo-invoices', '/boats', '/shop-orders', '/newsletter-campaigns', '/osszekotes', '/naplo', '/ledger-entries', '/team-events', '/guides', '/users'] as $url) {
             $this->actingAs($office)->get($url)->assertOk();
         }
 

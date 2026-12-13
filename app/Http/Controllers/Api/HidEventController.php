@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Jobs\ProcessHidEvents;
 use App\Models\HidEvent;
+use App\Support\Activity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -37,6 +38,13 @@ class HidEventController
 
         if ($stored > 0) {
             ProcessHidEvents::dispatch($site);
+
+            Activity::asWebshop($site, fn () => Activity::log(
+                'notified',
+                'Értesítés: '.$events->where('event', '!=', 'ping')->map(fn ($e) => $e['event'].' #'.($e['id'] ?? '?'))->take(10)->implode(', ').($stored > 10 ? ' …' : ''),
+                null,
+                ['events' => $events->values()->all()],
+            ));
         }
 
         return response()->json(['ok' => true, 'received' => $stored], 202);

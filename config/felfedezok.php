@@ -35,4 +35,7 @@ return [
     // Logó és favicon a panelek fejlécéhez (a felfedezok.hu saját logója).
     'logo_url' => env('FELFEDEZOK_LOGO_URL', 'https://felfedezok.hu/wp-content/uploads/2020/12/expolerslogo.png'),
     'favicon_url' => env('FELFEDEZOK_FAVICON_URL'),
+
+    // Napló: ennyi napig őrzi a bejegyzéseket (a napi takarítás törli a régebbieket).
+    'log_retention_days' => (int) env('FELFEDEZOK_LOG_RETENTION_DAYS', 180),
 ];

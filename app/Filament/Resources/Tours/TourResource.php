@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Tours;
 
+use App\Filament\RelationManagers\ActivitiesRelationManager;
 use App\Enums\PayMode;
 use App\Enums\Level;
 use App\Enums\TourStatus;
@@ -198,6 +199,7 @@ class TourResource extends Resource
             'szallasok' => BookingsRelationManager::class,
             'teendok' => TasksRelationManager::class,
             'penzugy' => LedgerEntriesRelationManager::class,
+            'elozmenyek' => ActivitiesRelationManager::class,
         ];
     }
 

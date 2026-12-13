@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\People;
 
+use App\Filament\RelationManagers\ActivitiesRelationManager;
 use App\Enums\Level;
 use App\Filament\Resources\People\Pages\CreatePerson;
 use App\Filament\Resources\People\Pages\EditPerson;
@@ -98,6 +99,7 @@ class PersonResource extends Resource
         return [
             'jelentkezesek' => RegistrationsRelationManager::class,
             'berletek' => EntitlementsRelationManager::class,
+            'elozmenyek' => ActivitiesRelationManager::class,
         ];
     }
 

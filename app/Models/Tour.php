@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LogsActivity;
 use App\Enums\Level;
 use App\Enums\PayMode;
 use App\Enums\RegistrationStatus;
@@ -20,6 +21,10 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 /** Egy konkrét indulás, dátummal. */
 class Tour extends Model
 {
+    use LogsActivity;
+
+    protected static string $activityNoun = 'Túra';
+
     /** Ezek a jelentkezések foglalnak helyet. */
     public const CONFIRMED_STATUSES = [
         RegistrationStatus::Eloleg,

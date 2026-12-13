@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,6 +10,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** Klubhajó a hajóparkban; a résztvevőknek túránként ebből osztanak. */
 class Boat extends Model
 {
+    use LogsActivity;
+
+    protected static string $activityNoun = 'Hajó';
+
     protected $fillable = ['name', 'model', 'seats', 'length_m', 'active', 'notes'];
 
     protected function casts(): array

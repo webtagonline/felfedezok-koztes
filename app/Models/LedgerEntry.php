@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LogsActivity;
 use App\Enums\Currency;
 use App\Enums\LedgerBook;
 use App\Enums\LedgerCategory;
@@ -17,6 +18,10 @@ use Illuminate\Validation\ValidationException;
  */
 class LedgerEntry extends Model
 {
+    use LogsActivity;
+
+    protected static string $activityNoun = 'Könyvelési tétel';
+
     protected $fillable = [
         'book', 'direction', 'category', 'entry_date', 'amount_huf', 'currency', 'original_amount',
         'exchange_rate', 'tour_id', 'team_event_id', 'note', 'created_by',
@@ -90,5 +95,10 @@ class LedgerEntry extends Model
     public function teamEvent(): BelongsTo
     {
         return $this->belongsTo(TeamEvent::class);
+    }
+
+    public function activityLabel(): string
+    {
+        return trim(($this->entry_date?->format('Y.m.d.') ?? '').' '.number_format((int) $this->amount_huf, 0, ',', ' ').' Ft '.($this->note ?? ''));
     }
 }

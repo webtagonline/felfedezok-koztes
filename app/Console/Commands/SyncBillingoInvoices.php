@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\BillingoInvoice;
 use App\Services\BillingoClient;
+use App\Support\Activity;
 use Illuminate\Console\Command;
 
 /** A Billingo-számlák beolvasása a havi bevételhez. Naponta fut, kézzel is indítható. */
@@ -56,6 +57,9 @@ class SyncBillingoInvoices extends Command
             }
 
             $this->info("{$book}: {$count} bizonylat ({$from} – {$to})");
+            if ($count > 0) {
+                Activity::asSystem('Billingo', fn () => Activity::log('sync', "Billingo-számlák ({$book}): {$count} bizonylat, {$from} – {$to}"));
+            }
         }
 
         return self::SUCCESS;

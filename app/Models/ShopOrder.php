@@ -2,12 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Nem túrához tartozó webshop-rendelés (felszerelés, explorersshop.hu), szűrhetően. */
 class ShopOrder extends Model
 {
+    use LogsActivity;
+
+    protected static string $activityNoun = 'Webshop-rendelés';
+
     protected $fillable = [
         'source_site', 'woo_order_id', 'number', 'person_id', 'status', 'currency', 'total', 'total_refunded',
         'payment_method', 'ordered_at', 'paid_at', 'items', 'coupons', 'invoice_number',

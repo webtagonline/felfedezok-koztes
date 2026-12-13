@@ -8,7 +8,12 @@ use App\Models\Tour;
 use App\Models\User;
 use Filament\Support\Assets\Css;
 use Filament\Support\Facades\FilamentAsset;
+use App\Support\Activity;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -20,13 +25,36 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // A teendők rövid, stabil nevekkel hivatkoznak a gazdájukra, nem osztálynévvel.
+        // A teendők és a napló rövid, stabil nevekkel hivatkoznak a gazdájukra, nem osztálynévvel.
         Relation::enforceMorphMap([
             'tour' => Tour::class,
             'registration' => Registration::class,
             'team_event' => TeamEvent::class,
             'user' => User::class,
+            'payment' => \App\Models\Payment::class,
+            'participant' => \App\Models\Participant::class,
+            'person' => \App\Models\Person::class,
+            'guide' => \App\Models\Guide::class,
+            'task' => \App\Models\Task::class,
+            'ledger_entry' => \App\Models\LedgerEntry::class,
+            'boat' => \App\Models\Boat::class,
+            'tour_booking' => \App\Models\TourBooking::class,
+            'pass' => \App\Models\Pass::class,
+            'pass_entitlement' => \App\Models\PassEntitlement::class,
+            'location' => \App\Models\Location::class,
+            'tour_family' => \App\Models\TourFamily::class,
+            'shop_order' => \App\Models\ShopOrder::class,
         ]);
+
+        // Napló: belépés, kilépés, sikertelen belépés (jelszó nélkül).
+        // A belépés eseményekor a felhasználó még nincs beállítva, ezért kifejezetten őt adjuk meg szereplőnek.
+        $asUser = fn ($user) => $user instanceof User ? ['log' => 'felhasznalo', 'causer_id' => $user->id, 'causer_name' => $user->name] : [];
+        Event::listen(Login::class, fn (Login $e) => Activity::log('login', 'Belépett', $e->user instanceof User ? $e->user : null, [], $asUser($e->user)));
+        Event::listen(Logout::class, fn (Logout $e) => $e->user ? Activity::log('logout', 'Kilépett', $e->user instanceof User ? $e->user : null, [], $asUser($e->user)) : null);
+        Event::listen(Failed::class, fn (Failed $e) => Activity::asSystem('Belépési kísérlet', fn () => Activity::log(
+            'login_failed',
+            'Sikertelen belépés: '.mb_substr((string) ($e->credentials['email'] ?? ''), 0, 120),
+        )));
 
         // Horizon UI-alapú megjelenés a felfedezok.hu pirosával; a `php artisan filament:assets` másolja ki (deploy.sh).
         FilamentAsset::register([

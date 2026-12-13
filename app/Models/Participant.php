@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LogsActivity;
 use App\Enums\HealthReview;
 use App\Enums\PayMode;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +14,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Participant extends Model
 {
+    use LogsActivity;
+
+    protected static string $activityNoun = 'Résztvevő';
+
     protected $fillable = [
         'registration_id', 'person_id', 'legacy_rendeles_id', 'source_checksum', 'training_data', 'name', 'email', 'phone', 'age_group', 'weight_band',
         'height_cm', 'boat', 'can_swim', 'kayaked_before', 'experience', 'emergency_name', 'emergency_phone',
@@ -57,5 +62,10 @@ class Participant extends Model
     public function person(): BelongsTo
     {
         return $this->belongsTo(Person::class);
+    }
+
+    public function activityLabel(): string
+    {
+        return ($this->name ?: 'résztvevő #'.$this->id).' – '.($this->registration?->tour?->name ?? '');
     }
 }

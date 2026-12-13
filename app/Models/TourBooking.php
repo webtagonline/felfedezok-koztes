@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LogsActivity;
 use App\Enums\BookingStatus;
 use App\Enums\Currency;
 use App\Enums\LedgerBook;
@@ -13,6 +14,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** Szállásfoglalás egy túrához (a régi „Szállás foglalás” lap egy sora). */
 class TourBooking extends Model
 {
+    use LogsActivity;
+
+    protected static string $activityNoun = 'Szállásfoglalás';
+
     protected $fillable = [
         'tour_id', 'place', 'check_in', 'check_out', 'booking_ref', 'price', 'currency', 'status',
         'handled_by', 'ledger_entry_id', 'notes',
@@ -65,5 +70,10 @@ class TourBooking extends Model
         $this->update(['ledger_entry_id' => $entry->id]);
 
         return $entry;
+    }
+
+    public function activityLabel(): string
+    {
+        return $this->place.' – '.($this->tour?->name ?? '');
     }
 }

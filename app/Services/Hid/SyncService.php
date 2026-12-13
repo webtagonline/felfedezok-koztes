@@ -3,6 +3,8 @@
 namespace App\Services\Hid;
 
 use App\Models\HidSyncState;
+use App\Models\Participant;
+use App\Support\Activity;
 use App\Models\Payment;
 use App\Models\Person;
 use App\Models\Tour;
@@ -47,6 +49,12 @@ class SyncService
     /** @return array<string, array> */
     public function run(array $resources = self::RESOURCES, bool $full = false): array
     {
+        return Activity::asWebshop($this->client->site, fn () => $this->runResources($resources, $full));
+    }
+
+    /** @return array<string, array> */
+    private function runResources(array $resources, bool $full): array
+    {
         $site = $this->client->site;
         $toursSite = (bool) config("hid.sites.{$site}.tours");
         $results = [];
@@ -77,7 +85,14 @@ class SyncService
                 $state->fill(['last_error' => mb_substr($e->getMessage(), 0, 2000)])->save();
                 $results[$resource] = ['error' => $e->getMessage()];
                 report($e);
+                Activity::log('error', "Szinkronhiba ({$resource}): ".$e->getMessage());
             }
+        }
+
+        // Összesítő csak akkor, ha történt valami (a negyedórás üres futások nem töltik a naplót).
+        $changed = collect($results)->flatten()->filter(fn ($v) => is_int($v) && $v > 0)->isNotEmpty();
+        if ($changed && ! Activity::isMuted()) {
+            Activity::log($full ? 'migrate' : 'sync', ($full ? 'Teljes adatátvétel' : 'Szinkron').': '.$this->summary($results), null, ['results' => $results]);
         }
 
         return $results;
@@ -93,9 +108,11 @@ class SyncService
 
         foreach ($this->client->pages('/products', ['modified_after' => $since], 100) as $product) {
             $stats['seen']++;
-            if ($this->products->import($product, $this->client->site)) {
+            $tour = $this->products->import($product, $this->client->site);
+            if ($tour) {
                 $stats['tours']++;
             }
+            Activity::received($this->client->site, 'product', (int) $product['id'], $product, $tour);
             $max = $this->later($max, $product['date_modified'] ?? null);
             $this->tick('products', $stats['seen']);
         }
@@ -116,6 +133,7 @@ class SyncService
             foreach ($this->orders->import($order, $this->client->site) as $key => $value) {
                 $stats[$key] += $value;
             }
+            Activity::received($this->client->site, 'order', (int) $order['id'], $order);
             $max = $this->later($max, $order['date_modified'] ?? null);
             $this->tick('orders', $stats['seen']);
         }
@@ -133,7 +151,7 @@ class SyncService
 
         // 1. Új adatlapsorok (minden fizetett rendelés után új sor keletkezik).
         foreach ($this->client->idPages('/participants', [], $afterId, 200) as $row) {
-            $stats[$this->participants->import($row)]++;
+            $stats[$this->importParticipant($row)]++;
             $lastId = max($lastId, (int) $row['id']);
             $this->tick('participants', $lastId);
         }
@@ -150,7 +168,7 @@ class SyncService
                 ->all();
 
             foreach ($this->client->byIds('/participants', $orderIds, 'order_ids') as $row) {
-                $stats[$this->participants->import($row)]++;
+                $stats[$this->importParticipant($row)]++;
             }
         }
 
@@ -166,18 +184,21 @@ class SyncService
 
         foreach ($this->client->get('/mailster/lists')['data'] ?? [] as $list) {
             $this->mailster->list($list, $site);
+            Activity::received($site, 'list', (int) $list['id'], $list);
             $stats['lists']++;
         }
 
         $sinceUnix = $since ? (string) $since : '0';
         foreach ($this->client->idPages('/mailster/subscribers', ['modified_after' => $sinceUnix], 0, 500) as $subscriber) {
             $this->mailster->subscriber($subscriber, $site);
+            Activity::received($site, 'subscriber', (int) $subscriber['id'], $subscriber);
             $stats['subscribers']++;
             $this->tick('mailster', $stats['subscribers']);
         }
 
         foreach ($this->client->pages('/mailster/campaigns', ['modified_after' => $since], 50) as $campaign) {
             $this->mailster->campaign($campaign, $site);
+            Activity::received($site, 'campaign', (int) $campaign['id'], $campaign);
             $stats['campaigns']++;
         }
 
@@ -222,7 +243,10 @@ class SyncService
     public function fetchProduct(int $productId): ?Tour
     {
         foreach ($this->client->byIds('/products', [$productId]) as $product) {
-            return $this->products->import($product, $this->client->site);
+            $tour = Activity::asWebshop($this->client->site, fn () => $this->products->import($product, $this->client->site));
+            Activity::received($this->client->site, 'product', (int) $product['id'], $product, $tour);
+
+            return $tour;
         }
 
         return null;
@@ -232,7 +256,8 @@ class SyncService
     {
         $count = 0;
         foreach ($this->client->byIds('/products', $ids) as $product) {
-            $this->products->import($product, $this->client->site);
+            $tour = Activity::asWebshop($this->client->site, fn () => $this->products->import($product, $this->client->site));
+            Activity::received($this->client->site, 'product', (int) $product['id'], $product, $tour);
             $count++;
         }
 
@@ -243,7 +268,8 @@ class SyncService
     {
         $count = 0;
         foreach ($this->client->byIds('/orders', $ids) as $order) {
-            $this->orders->import($order, $this->client->site);
+            Activity::asWebshop($this->client->site, fn () => $this->orders->import($order, $this->client->site));
+            Activity::received($this->client->site, 'order', (int) $order['id'], $order);
             $count++;
         }
 
@@ -254,7 +280,7 @@ class SyncService
     {
         $count = 0;
         foreach ($this->client->byIds('/participants', $ids, $param) as $row) {
-            $this->participants->import($row);
+            Activity::asWebshop($this->client->site, fn () => $this->importParticipant($row));
             $count++;
         }
 
@@ -265,7 +291,8 @@ class SyncService
     {
         $count = 0;
         foreach ($this->client->byIds('/mailster/subscribers', $ids) as $row) {
-            $this->mailster->subscriber($row, $this->client->site);
+            Activity::asWebshop($this->client->site, fn () => $this->mailster->subscriber($row, $this->client->site));
+            Activity::received($this->client->site, 'subscriber', (int) $row['id'], $row);
             $count++;
         }
 
@@ -276,7 +303,8 @@ class SyncService
     {
         $count = 0;
         foreach ($this->client->byIds('/mailster/campaigns', $ids) as $row) {
-            $this->mailster->campaign($row, $this->client->site);
+            Activity::asWebshop($this->client->site, fn () => $this->mailster->campaign($row, $this->client->site));
+            Activity::received($this->client->site, 'campaign', (int) $row['id'], $row);
             $count++;
         }
 
@@ -284,6 +312,38 @@ class SyncService
     }
 
     /* ---------- Segédek ---------- */
+
+    /** Adatlap beolvasása; ha új vagy változott, a kapott sor (egészségügyi adat nélkül) a naplóba kerül. */
+    private function importParticipant(array $row): string
+    {
+        $result = $this->participants->import($row);
+
+        if (in_array($result, ['created', 'updated', 'orphan'], true)) {
+            Activity::received(
+                $this->client->site,
+                'participant',
+                (int) $row['id'],
+                $row,
+                Participant::where('legacy_rendeles_id', (int) $row['id'])->first(),
+            );
+        }
+
+        return $result;
+    }
+
+    private function summary(array $results): string
+    {
+        $names = ['products' => 'termék', 'orders' => 'rendelés', 'participants' => 'adatlap', 'mailster' => 'Mailster', 'customers' => 'vásárló'];
+
+        return collect($results)->map(function ($stats, $resource) use ($names) {
+            if (isset($stats['error'])) {
+                return ($names[$resource] ?? $resource).': hiba';
+            }
+            $count = $stats['seen'] ?? (($stats['created'] ?? 0) + ($stats['updated'] ?? 0)) ?: array_sum(array_filter($stats, 'is_int'));
+
+            return ($names[$resource] ?? $resource).' '.$count;
+        })->implode(', ');
+    }
 
     private function since(?string $cursor): ?int
     {

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LogsActivity;
 use App\Enums\Level;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** A vevő: egy személy egy rekord, kulcsa a kisbetűs e-mail-cím. */
 class Person extends Model
 {
+    use LogsActivity;
+
+    protected static string $activityNoun = 'Ügyfél';
+
     protected $table = 'people';
 
     protected $fillable = [

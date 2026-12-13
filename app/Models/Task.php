@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LogsActivity;
 use App\Enums\TaskStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -11,6 +12,10 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 /** Teendő; túrához, jelentkezéshez vagy csapatépítőhöz köthető. */
 class Task extends Model
 {
+    use LogsActivity;
+
+    protected static string $activityNoun = 'Teendő';
+
     protected $fillable = [
         'title', 'notes', 'due_date', 'assigned_user_id', 'status', 'taskable_type', 'taskable_id',
         'completed_at', 'created_by',

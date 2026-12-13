@@ -9,6 +9,7 @@ use App\Models\Registration;
 use App\Models\ShopOrder;
 use App\Models\Tour;
 use App\Services\Hid\SyncService;
+use App\Support\Activity;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -45,9 +46,18 @@ class HidMigrate extends Command
             foreach ($sites as $site) {
                 $this->info(($dry ? '[próba] ' : '')."{$site}: átvétel…");
 
-                $results = SyncService::forSite($site)
+                // A több ezer régi tétel egyenként nem kerül naplóba, csak egy összesítő a végén.
+                $results = Activity::muted(fn () => SyncService::forSite($site)
                     ->onProgress(fn ($resource, $count) => $this->line("  {$resource}: {$count}…"))
-                    ->run(SyncService::RESOURCES, full: true);
+                    ->run(SyncService::RESOURCES, full: true));
+
+                $dry || Activity::asSystem('Adatátvétel', fn () => Activity::log(
+                    'migrate',
+                    "Korábbi adatok átvétele: {$site}",
+                    null,
+                    ['results' => $results],
+                    ['source_site' => $site],
+                ));
 
                 foreach ($results as $resource => $stats) {
                     $this->line(sprintf('  %s: %s', $resource, json_encode($stats, JSON_UNESCAPED_UNICODE)));

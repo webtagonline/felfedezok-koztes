@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LogsActivity;
 use App\Enums\RegistrationStatus;
 use App\Enums\Signal;
 use App\Enums\TaskStatus;
@@ -15,6 +16,10 @@ use Illuminate\Support\Carbon;
 /** Egy személy jelentkezése egy túrára; alatta a befizetések és a résztvevők. */
 class Registration extends Model
 {
+    use LogsActivity;
+
+    protected static string $activityNoun = 'Jelentkezés';
+
     protected $fillable = [
         'person_id', 'tour_id', 'headcount', 'status', 'discount_total', 'payment_deadline', 'is_gift',
         'gift_recipient_email', 'source_channel', 'customer_note', 'internal_note', 'cancelled_at', 'cancel_reason',
@@ -126,5 +131,10 @@ class Registration extends Model
     public function effectiveDeadline(): ?Carbon
     {
         return $this->payment_deadline ?? $this->tour?->installment_deadline;
+    }
+
+    public function activityLabel(): string
+    {
+        return trim(($this->person?->full_name ?? 'ismeretlen').' – '.($this->tour?->name ?? 'túra'));
     }
 }

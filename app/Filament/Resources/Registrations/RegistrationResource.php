@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Registrations;
 
+use App\Filament\RelationManagers\ActivitiesRelationManager;
 use App\Enums\RegistrationStatus;
 use App\Enums\Signal;
 use App\Filament\RelationManagers\TasksRelationManager;
@@ -188,6 +189,7 @@ class RegistrationResource extends Resource
             'resztvevok' => ParticipantsRelationManager::class,
             'befizetesek' => PaymentsRelationManager::class,
             'teendok' => TasksRelationManager::class,
+            'elozmenyek' => ActivitiesRelationManager::class,
         ];
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LogsActivity;
 use App\Enums\Currency;
 use App\Enums\PaymentGateway;
 use App\Enums\PaymentType;
@@ -11,6 +12,10 @@ use Illuminate\Validation\ValidationException;
 
 class Payment extends Model
 {
+    use LogsActivity;
+
+    protected static string $activityNoun = 'Befizetés';
+
     protected $fillable = [
         'registration_id', 'woo_order_id', 'woo_item_id', 'woo_refund_id', 'woo_status', 'source_site', 'type', 'gateway',
         'amount', 'currency', 'original_amount', 'exchange_rate', 'paid_at', 'invoice_number', 'invoice_url', 'note',
@@ -60,5 +65,10 @@ class Payment extends Model
     public function registration(): BelongsTo
     {
         return $this->belongsTo(Registration::class);
+    }
+
+    public function activityLabel(): string
+    {
+        return number_format((int) $this->amount, 0, ',', ' ').' Ft – '.($this->registration?->activityLabel() ?? 'jelentkezés #'.$this->registration_id);
     }
 }

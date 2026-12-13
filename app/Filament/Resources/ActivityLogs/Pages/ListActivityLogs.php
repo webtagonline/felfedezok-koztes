@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Filament\Resources\ActivityLogs\Pages;
+
+use App\Filament\Resources\ActivityLogs\ActivityLogResource;
+use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Database\Eloquent\Builder;
+
+class ListActivityLogs extends ListRecords
+{
+    protected static string $resource = ActivityLogResource::class;
+
+    public function getSubheading(): ?string
+    {
+        return 'A bejegyzések '.config('felfedezok.log_retention_days', 180).' napig maradnak meg. Egészségügyi adat a naplóba nem kerül.';
+    }
+
+    public function getTabs(): array
+    {
+        return [
+            'mind' => Tab::make('Mind'),
+            'felhasznalo' => Tab::make('Felhasználók')->modifyQueryUsing(fn (Builder $q) => $q->where('log', 'felhasznalo')),
+            'webshop' => Tab::make('Webshop')->modifyQueryUsing(fn (Builder $q) => $q->where('log', 'webshop')),
+            'rendszer' => Tab::make('Rendszer')->modifyQueryUsing(fn (Builder $q) => $q->where('log', 'rendszer')),
+        ];
+    }
+}

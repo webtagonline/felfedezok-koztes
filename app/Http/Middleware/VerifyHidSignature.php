@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\HidSites;
 use App\Services\Hid\Signature;
 use Closure;
 use Illuminate\Http\Request;
@@ -15,7 +16,7 @@ class VerifyHidSignature
     public function handle(Request $request, Closure $next): Response
     {
         $site = (string) $request->header('X-Hid-Site');
-        $secret = config("hid.sites.{$site}.secret");
+        $secret = HidSites::value($site, 'secret');
         $timestamp = (int) $request->header('X-Hid-Timestamp');
 
         if (! $secret) {

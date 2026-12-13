@@ -2,6 +2,7 @@
 
 namespace App\Services\Hid;
 
+use App\Support\HidSites;
 use App\Enums\PaymentGateway;
 use App\Enums\PaymentType;
 use App\Enums\RegistrationStatus;
@@ -36,7 +37,7 @@ class OrderImporter
     public function import(array $order, string $site): array
     {
         $stats = ['registrations' => 0, 'payments' => 0, 'shop' => 0, 'passes' => 0, 'skipped' => 0];
-        $toursSite = (bool) config("hid.sites.{$site}.tours");
+        $toursSite = (bool) HidSites::value($site, 'tours');
 
         DB::transaction(function () use ($order, $site, $toursSite, &$stats) {
             $status = (string) ($order['status'] ?? '');

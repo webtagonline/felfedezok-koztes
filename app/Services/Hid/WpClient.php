@@ -2,6 +2,7 @@
 
 namespace App\Services\Hid;
 
+use App\Support\HidSites;
 use Generator;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -19,7 +20,7 @@ class WpClient
 
     public static function forSite(string $site): self
     {
-        $config = config("hid.sites.{$site}");
+        $config = HidSites::get($site);
 
         if (! $config || empty($config['secret']) || empty($config['url'])) {
             throw new RuntimeException("A(z) {$site} összekötése nincs beállítva (.env: HID_…_URL és HID_…_SECRET).");

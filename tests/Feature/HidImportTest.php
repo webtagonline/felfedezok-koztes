@@ -195,7 +195,7 @@ class HidImportTest extends TestCase
     public function test_signed_webhook_is_accepted_and_bad_signature_rejected(): void
     {
         Queue::fake();
-        config(['hid.sites.felfedezok.hu.secret' => 'titok-123']);
+        config(['hid.sites' => array_replace_recursive(config('hid.sites'), ['felfedezok.hu' => ['secret' => 'titok-123']])]);
 
         $body = json_encode(['site' => 'felfedezok.hu', 'events' => [['event' => 'order', 'id' => 9001, 'at' => now()->toIso8601String()]]]);
         $ts = time();

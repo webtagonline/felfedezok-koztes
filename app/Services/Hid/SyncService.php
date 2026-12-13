@@ -2,6 +2,7 @@
 
 namespace App\Services\Hid;
 
+use App\Support\HidSites;
 use App\Models\HidSyncState;
 use App\Models\Participant;
 use App\Support\Activity;
@@ -56,7 +57,7 @@ class SyncService
     private function runResources(array $resources, bool $full): array
     {
         $site = $this->client->site;
-        $toursSite = (bool) config("hid.sites.{$site}.tours");
+        $toursSite = (bool) HidSites::value($site, 'tours');
         $results = [];
 
         foreach (self::RESOURCES as $resource) {

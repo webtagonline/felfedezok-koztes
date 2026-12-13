@@ -141,9 +141,11 @@ class FZHID_Events
         $queue = array_slice(array_values($unique), -self::QUEUE_LIMIT);
         update_option(self::QUEUE_OPTION, $queue, false);
 
-        // A látogató már megkapta az oldalt, ezután küldünk.
+        // A látogató már megkapta az oldalt, ezután küldünk (PHP-FPM és LiteSpeed alatt is).
         if (function_exists('fastcgi_finish_request')) {
             fastcgi_finish_request();
+        } elseif (function_exists('litespeed_finish_request')) {
+            litespeed_finish_request();
         }
 
         self::flush();
@@ -183,7 +185,8 @@ class FZHID_Events
         $timestamp = time();
 
         $response = wp_remote_post($endpoint . self::PATH, [
-            'timeout' => 8,
+            // Rövid várakozás: ha a köztes rendszer nem érhető el, a sorból a cron küldi el később.
+            'timeout' => 3,
             'headers' => [
                 'Content-Type'     => 'application/json',
                 'Accept'           => 'application/json',

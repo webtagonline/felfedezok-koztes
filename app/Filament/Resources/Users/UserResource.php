@@ -8,10 +8,12 @@ use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Models\User;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Operation;
@@ -59,8 +61,27 @@ class UserResource extends Resource
                 TextColumn::make('email')->label('E-mail')->searchable(),
                 TextColumn::make('role')->label('Szerep')->badge(),
                 IconColumn::make('active')->label('Aktív')->boolean(),
+                IconColumn::make('two_factor')->label('Kétlépcsős')
+                    ->state(fn (User $record) => $record->hasTwoFactor())
+                    ->boolean()
+                    ->tooltip(fn (User $record) => $record->hasTwoFactor() ? 'Be van állítva' : 'Még nincs beállítva: a következő belépéskor kéri'),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([
+                EditAction::make(),
+                Action::make('ketlepcsos_torles')
+                    ->label('Kétlépcsős visszaállítása')
+                    ->icon('heroicon-o-device-phone-mobile')
+                    ->color('danger')
+                    ->visible(fn (User $record) => $record->hasTwoFactor())
+                    ->requiresConfirmation()
+                    ->modalHeading('Kétlépcsős azonosítás visszaállítása')
+                    ->modalDescription('Elveszett vagy cserélt telefon esetén. A felhasználónak a következő belépéskor újra be kell olvasnia a QR-kódot a hitelesítő alkalmazással. A művelet a naplóba kerül.')
+                    ->modalSubmitActionLabel('Visszaállítom')
+                    ->action(function (User $record) {
+                        $record->resetTwoFactor();
+                        Notification::make()->title('A kétlépcsős azonosítás visszaállítva')->success()->send();
+                    }),
+            ]);
     }
 
     public static function getPages(): array

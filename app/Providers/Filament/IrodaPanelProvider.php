@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Support\PanelTheme;
+use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -30,6 +31,13 @@ class IrodaPanelProvider extends PanelProvider
             ->login()
             ->passwordReset()
             ->profile()
+            // Kétlépcsős azonosítás hitelesítő alkalmazással, kötelező: első belépéskor be kell állítani.
+            ->multiFactorAuthentication([
+                AppAuthentication::make()
+                    ->brandName('Felfedezők kikötő')
+                    ->recoverable()
+                    ->recoveryCodeCount(8),
+            ], isRequired: true)
             ->brandName('Felfedezők – iroda')
             ->navigationGroups([
                 NavigationGroup::make('Túrák'),

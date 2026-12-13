@@ -5,6 +5,10 @@ namespace App\Models;
 use App\Models\Concerns\LogsActivity;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
+use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthentication;
+use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthenticationRecovery;
+use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
+use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,10 +16,14 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-class User extends Authenticatable implements FilamentUser
+/**
+ * Felhasználó. A belépéshez kötelező a kétlépcsős azonosítás hitelesítő alkalmazással
+ * (a titkos kulcs és a tartalékkódok titkosítva tárolódnak, a naplóba nem kerülnek).
+ */
+class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, LogsActivity, Notifiable;
+    use HasFactory, InteractsWithAppAuthentication, InteractsWithAppAuthenticationRecovery, LogsActivity, Notifiable;
 
     protected static string $activityNoun = 'Felhasználó';
 
@@ -48,6 +56,18 @@ class User extends Authenticatable implements FilamentUser
             'tv' => $this->isOffice() || $this->role === UserRole::Turavezeto,
             default => false,
         };
+    }
+
+    public function hasTwoFactor(): bool
+    {
+        return filled($this->app_authentication_secret);
+    }
+
+    /** Elveszett telefon esetén: a következő belépéskor újra be kell állítania. */
+    public function resetTwoFactor(): void
+    {
+        $this->saveAppAuthenticationSecret(null);
+        $this->saveAppAuthenticationRecoveryCodes(null);
     }
 
     public function isOffice(): bool

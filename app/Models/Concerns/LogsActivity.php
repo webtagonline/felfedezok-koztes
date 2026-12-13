@@ -39,7 +39,8 @@ trait LogsActivity
                 $old[$key] = in_array($key, Activity::MASKED, true) ? Activity::MASK : Activity::displayValue($model->getOriginal($key));
             }
 
-            Activity::log('updated', static::activityNoun().' módosítva: '.implode(', ', $changed), $model, [
+            $names = array_map(fn ($key) => Activity::FIELD_LABELS[$key] ?? $key, $changed);
+            Activity::log('updated', static::activityNoun().' módosítva: '.implode(', ', $names), $model, [
                 'old' => $old,
                 'new' => static::activityValues($model, $changed),
             ]);

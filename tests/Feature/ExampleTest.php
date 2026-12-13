@@ -71,8 +71,8 @@ class ExampleTest extends TestCase
 
     public function test_guide_cannot_open_office_panel(): void
     {
-        $guide = User::create(['name' => 'TV', 'email' => 'tv@example.test', 'password' => 'x', 'role' => UserRole::Turavezeto]);
-        $office = User::create(['name' => 'Iroda', 'email' => 'iroda@example.test', 'password' => 'x', 'role' => UserRole::Iroda]);
+        $guide = $this->withTwoFactor(User::create(['name' => 'TV', 'email' => 'tv@example.test', 'password' => 'x', 'role' => UserRole::Turavezeto]));
+        $office = $this->withTwoFactor(User::create(['name' => 'Iroda', 'email' => 'iroda@example.test', 'password' => 'x', 'role' => UserRole::Iroda]));
 
         $this->actingAs($guide)->get('/')->assertForbidden();
         $this->actingAs($office)->get('/')->assertOk();
@@ -82,7 +82,7 @@ class ExampleTest extends TestCase
     public function test_office_pages_render(): void
     {
         $this->seed(\Database\Seeders\DemoSeeder::class);
-        $office = User::where('role', UserRole::Iroda)->first();
+        $office = $this->withTwoFactor(User::where('role', UserRole::Iroda)->first());
 
         foreach (['/', '/telitettseg', '/tours', '/registrations', '/people', '/tasks', '/naptar', '/payments', '/billingo-invoices', '/boats', '/shop-orders', '/newsletter-campaigns', '/osszekotes', '/naplo', '/ledger-entries', '/team-events', '/guides', '/users'] as $url) {
             $this->actingAs($office)->get($url)->assertOk();
@@ -126,5 +126,33 @@ class ExampleTest extends TestCase
         ]);
 
         $this->assertSame(43000, $payment->amount);
+    }
+
+    /** A kétlépcsős azonosítás kötelező: a tesztfelhasználóknak legyen beállítva. */
+    private function withTwoFactor(User $user): User
+    {
+        $user->forceFill(['app_authentication_secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'])->save();
+
+        return $user;
+    }
+
+    public function test_user_without_two_factor_is_sent_to_set_it_up(): void
+    {
+        $office = User::create(['name' => 'Új', 'email' => 'uj@example.test', 'password' => 'x', 'role' => UserRole::Iroda]);
+
+        $this->actingAs($office)->get('/tours')->assertRedirect();
+    }
+
+    public function test_two_factor_secret_is_encrypted_and_never_logged(): void
+    {
+        $user = User::create(['name' => 'Orsi', 'email' => 'orsi@example.test', 'password' => 'x', 'role' => UserRole::Iroda]);
+        $user->saveAppAuthenticationSecret('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP');
+
+        $raw = \Illuminate\Support\Facades\DB::table('users')->where('id', $user->id)->value('app_authentication_secret');
+        $this->assertNotSame('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', $raw);
+        $this->assertStringNotContainsString('JBSWY3DPEHPK3PXP', \App\Models\ActivityLog::pluck('properties')->toJson());
+
+        $user->resetTwoFactor();
+        $this->assertFalse($user->fresh()->hasTwoFactor());
     }
 }

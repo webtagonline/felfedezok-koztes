@@ -117,3 +117,15 @@ Mi honnan jön:
 - **bérlet**: a bérlettermék rendelése; minden más (felszerelés, explorersshop.hu) a Webshop-rendelések közé kerül.
 - **hírlevél**: Mailster-listák, -feliratkozók, -kampányok eredményekkel (csak megtekintés); az ügyfél hírlevél-jelzője a feliratkozásból frissül.
 
+## Kétlépcsős azonosítás
+
+Mindkét felületen (iroda, túravezetők) kötelező a kétlépcsős azonosítás hitelesítő alkalmazással
+(Google Authenticator, Microsoft Authenticator, 1Password, Authy …).
+
+- Első belépéskor a rendszer QR-kódot mutat: ezt kell beolvasni az alkalmazással, majd beírni a 6 jegyű kódot.
+  Ekkor 8 tartalékkódot is ad – ezeket érdemes biztonságos helyre elmenteni (egy kód egyszer használható, ha a telefon nincs kéznél).
+- Utána minden belépésnél a jelszó után a 6 jegyű kódot kéri. A profiloldalon kikapcsolni nem lehet (kötelező), de új tartalékkódokat lehet kérni.
+- Elveszett vagy cserélt telefon: az iroda a Felhasználók listában a „Kétlépcsős visszaállítása” gombbal törli, a következő belépéskor újra be kell állítani.
+- Ha az egyetlen irodai felhasználó zárta ki magát: `php artisan felfedezok:ketlepcsos-torles email@cim.hu`
+- A titkos kulcs és a tartalékkódok titkosítva tárolódnak, a naplóba csak annyi kerül, hogy beállították vagy visszaállították.
+

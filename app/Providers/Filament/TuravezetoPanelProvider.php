@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Support\PanelTheme;
+use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -25,6 +26,14 @@ class TuravezetoPanelProvider extends PanelProvider
             ->id('tv')
             ->path('tv')
             ->login()
+            ->profile()
+            // A túravezetők egészségügyi adatot is látnak: náluk is kötelező a kétlépcsős azonosítás.
+            ->multiFactorAuthentication([
+                AppAuthentication::make()
+                    ->brandName('Felfedezők kikötő')
+                    ->recoverable()
+                    ->recoveryCodeCount(8),
+            ], isRequired: true)
             ->passwordReset()
             ->brandName('Felfedezők – túravezetők')
             ->topNavigation()

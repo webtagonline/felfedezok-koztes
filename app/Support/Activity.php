@@ -19,11 +19,18 @@ class Activity
 {
     /** Ezeknek a mezőknek az értéke sosem kerül a naplóba. */
     public const MASKED = [
-        'password', 'remember_token', 'health_note', 'health_review_note', 'training_data',
+        'password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes', 'health_note', 'health_review_note', 'training_data',
         'egeszseg_reszletek', 'szulnev', 'szulhely', 'szulido', 'anyja',
     ];
 
     public const MASK = '••• (rejtett adat)';
+
+    /** Mezőnevek a napló szövegében (a többi a mező technikai nevén jelenik meg). */
+    public const FIELD_LABELS = [
+        'password' => 'jelszó',
+        'app_authentication_secret' => 'kétlépcsős azonosítás',
+        'app_authentication_recovery_codes' => 'tartalékkódok',
+    ];
 
     /** Ezek változása önmagában nem érdemel bejegyzést. */
     public const IGNORED = ['created_at', 'updated_at', 'source_checksum', 'remember_token'];

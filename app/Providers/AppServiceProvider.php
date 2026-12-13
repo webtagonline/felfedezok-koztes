@@ -13,6 +13,8 @@ use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Filament\Schemas\Components\Section;
+use Filament\Tables\Columns\TextColumn;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\URL;
 use Carbon\CarbonInterval;
@@ -28,6 +30,11 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Minden adat látsszon: a szakaszok teljes szélességűek (nem kerülnek két keskeny oszlopba),
+        // a táblázatok szövege tördelődik, nem vágódik le.
+        Section::configureUsing(fn (Section $section) => $section->columnSpanFull());
+        TextColumn::configureUsing(fn (TextColumn $column) => $column->wrap());
+
         // A teendők és a napló rövid, stabil nevekkel hivatkoznak a gazdájukra, nem osztálynévvel.
         Relation::enforceMorphMap([
             'tour' => Tour::class,

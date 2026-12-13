@@ -121,6 +121,15 @@ class TourMapper
             $full = (int) round((float) ($product['regular_price'] ?: $product['price']));
         }
 
+        // Változatos termék, de a változatok nem fizetési opciók (pl. „Felnőtt” / „Diák”, vagy egyetlen névtelen változat):
+        // a legmagasabb változatár a teljes díj.
+        if ($full === null && $deposit === null && ! empty($product['variations'])) {
+            $prices = array_filter(array_map(fn ($v) => is_numeric($v['regular_price'] ?? null) && (float) $v['regular_price'] > 0
+                ? (int) round((float) $v['regular_price'])
+                : (is_numeric($v['price'] ?? null) && (float) $v['price'] > 0 ? (int) round((float) $v['price']) : null), $product['variations']));
+            $full = $prices ? max($prices) : null;
+        }
+
         return ['price_full' => $full, 'deposit_amount' => $deposit];
     }
 }

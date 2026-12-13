@@ -111,7 +111,7 @@ class ActivityLogResource extends Resource
                         ->url(fn (ActivityLog $record) => self::subjectUrl($record))
                         ->placeholder('–')
                     : null,
-                TextColumn::make('description')->label('Mi történt')->searchable()->wrap()->limit(120),
+                TextColumn::make('description')->label('Mi történt')->searchable()->wrap(),
                 TextColumn::make('external_ref')->label('Webshop-azonosító')->searchable()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('ip')->label('IP')->toggleable(isToggledHiddenByDefault: true),
             ])))

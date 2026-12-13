@@ -92,7 +92,7 @@ class LedgerEntryResource extends Resource
                 ->state(fn (LedgerEntry $record) => $record->tour?->displayName() ?? $record->teamEvent?->client_name)
                 ->placeholder('–')
                 ->wrap() : null,
-            TextColumn::make('note')->label('Megjegyzés')->limit(40)->placeholder('–'),
+            TextColumn::make('note')->label('Megjegyzés')->placeholder('–'),
         ]));
     }
 

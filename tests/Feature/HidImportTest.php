@@ -130,6 +130,43 @@ class HidImportTest extends TestCase
         $this->assertSame(2, Payment::count());
     }
 
+    public function test_free_session_booked_with_pass_or_coupon_is_paid(): void
+    {
+        (new ProductImporter)->import($this->product(), 'felfedezok.hu');
+
+        // Bérlettel / kuponnal foglalt alkalom: 0 Ft-os, teljesített rendelés.
+        $order = $this->order(9101, 'Teljes túradíj', 0, ['status' => 'completed', 'total' => 0, 'coupons' => ['berlet']]);
+        $order['items'][0]['quantity'] = 1;
+        $order['items'][0]['subtotal'] = 150000;
+        $order['items'][0]['total'] = 0;
+        (new OrderImporter)->import($order, 'felfedezok.hu');
+
+        $registration = Registration::firstOrFail();
+        $this->assertSame(0, $registration->amountDue());
+        $this->assertSame(RegistrationStatus::Kifizetve, $registration->status);
+    }
+
+    public function test_tour_without_price_is_paid_unless_only_deposit(): void
+    {
+        // A változatok nem fizetési opciók („Felnőtt”, „Diák”): a legmagasabb ár a teljes díj.
+        $tour = (new ProductImporter)->import($this->product(['variations' => [
+            ['id' => 601, 'label' => 'Felnőtt', 'price' => '18900', 'regular_price' => '18900'],
+            ['id' => 602, 'label' => 'Diák', 'price' => '14900', 'regular_price' => '14900'],
+        ]]), 'felfedezok.hu');
+        $this->assertSame(18900, (int) $tour->price_full);
+
+        // Ár nélküli túra: a teljesített rendelés kifizetett, az előleg csak előleg.
+        $tour->forceFill(['price_full' => null])->save();
+        $paid = $this->order(9201, 'Felnőtt', 18900, ['status' => 'completed']);
+        $paid['items'][0]['quantity'] = 1;
+        (new OrderImporter)->import($paid, 'felfedezok.hu');
+        $this->assertSame(RegistrationStatus::Kifizetve, Registration::firstOrFail()->status);
+
+        $deposit = $this->order(9202, 'Előleg', 50000, ['billing' => ['first_name' => 'Anna', 'last_name' => 'Kis', 'email' => 'anna@example.test']]);
+        (new OrderImporter)->import($deposit, 'felfedezok.hu');
+        $this->assertSame(RegistrationStatus::Eloleg, Registration::where('id', '!=', Registration::min('id'))->firstOrFail()->status);
+    }
+
     public function test_cancelled_order_removes_its_payment(): void
     {
         (new ProductImporter)->import($this->product(), 'felfedezok.hu');

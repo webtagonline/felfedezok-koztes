@@ -196,11 +196,19 @@ class OrderImporter
 
         $paid = (int) $registration->payments()->sum('amount');
         $hasPayments = $registration->payments()->where('amount', '>', 0)->exists();
+        $due = $registration->amountDue();
+        $orderPaid = in_array($orderStatus, config('hid.paid_statuses'), true);
+        // Csak előleget fizetett: van befizetése, és mind előleg típusú (2. részlet / teljes díj nincs).
+        $depositOnly = $registration->payments()->where('amount', '>', 0)->exists()
+            && ! $registration->payments()->where('amount', '>', 0)->where('type', '!=', PaymentType::Eloleg)->exists();
 
         $registration->status = match (true) {
             in_array($orderStatus, config('hid.refunded_statuses'), true) && $paid <= 0 => RegistrationStatus::Visszaterites,
             ! $hasPayments && in_array($orderStatus, config('hid.cancelled_statuses'), true) => RegistrationStatus::Lemondva,
-            $registration->amountDue() > 0 && $paid >= $registration->amountDue() => RegistrationStatus::Kifizetve,
+            $due > 0 && $paid >= $due => RegistrationStatus::Kifizetve,
+            // Nincs fizetendő (bérlettel, kuponnal, 0 Ft-ért foglalt alkalom), vagy a túrának nincs ára,
+            // de a rendelés fizetve és nem csak előleg ment be: kifizetett.
+            $due <= 0 && $orderPaid && ! $depositOnly => RegistrationStatus::Kifizetve,
             default => RegistrationStatus::Eloleg,
         };
 

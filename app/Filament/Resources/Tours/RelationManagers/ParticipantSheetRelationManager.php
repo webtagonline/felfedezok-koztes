@@ -40,7 +40,7 @@ class ParticipantSheetRelationManager extends RelationManager
                     ->state(fn (Participant $record) => $record->registration?->person?->full_name),
                 TextColumn::make('registration.person.email')->label('E-mail')->copyable()->toggleable(),
                 TextColumn::make('registration.person.phone')->label('Telefon')->toggleable(),
-                TextColumn::make('registration.customer_note')->label('Rendelés megjegyzése')->limit(30)->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('registration.customer_note')->label('Rendelés megjegyzése')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('name')->label('Név')->searchable()->placeholder('nincs kitöltve'),
                 IconColumn::make('can_swim')->label('Úszni tud?')->boolean(),
                 TextColumn::make('weight_band')->label('Súly')->placeholder('–'),
@@ -49,14 +49,14 @@ class ParticipantSheetRelationManager extends RelationManager
                 IconColumn::make('kayaked_before')->label('Kajakozott korábban?')->boolean(),
                 TextColumn::make('experience')->label('Kajaktudás')->placeholder('–'),
                 TextColumn::make('boat')->label('Egyes vagy páros')->placeholder('–'),
-                TextColumn::make('referral')->label('Honnan hallott rólunk?')->limit(25)->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('referral')->label('Honnan hallott rólunk?')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('form_id')->label('Adatlap azonosító')
                     ->state(fn (Participant $record) => $record->legacy_rendeles_id ?? $record->id)
                     ->toggleable(isToggledHiddenByDefault: true),
                 IconColumn::make('medical_consent')->label('Orvosi hozzájárulás')->boolean()->toggleable(),
                 TextColumn::make('emergency_name')->label('Vészhelyzeti név')->toggleable(),
                 TextColumn::make('emergency_phone')->label('Vészhelyzeti telefon')->toggleable(),
-                TextColumn::make('health_note')->label('Egészségügyi megjegyzés')->limit(40)->placeholder('–')->toggleable(),
+                TextColumn::make('health_note')->label('Egészségügyi megjegyzés')->placeholder('–')->toggleable(),
                 TextColumn::make('health_review')->label('Eü. elbírálás')->badge()->placeholder('nincs elbírálva'),
 
                 // Eddig kézzel a Turalistak lapjaira írt oszlopok.
@@ -73,7 +73,7 @@ class ParticipantSheetRelationManager extends RelationManager
                     ->toggleable(),
                 TextColumn::make('room')->label('Szoba')->placeholder('–')->toggleable(),
                 IconColumn::make('accommodation_paid')->label('Szállás fizetve')->boolean()->toggleable(),
-                TextColumn::make('logistics_note')->label('Étkezés, csomag, járat')->limit(30)->placeholder('–')->toggleable(),
+                TextColumn::make('logistics_note')->label('Étkezés, csomag, járat')->placeholder('–')->toggleable(),
                 IconColumn::make('form_completed')->label('Kitöltve')->boolean(),
             ])
             ->filters([

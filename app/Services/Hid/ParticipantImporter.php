@@ -80,6 +80,14 @@ class ParticipantImporter
             return $payment->registration;
         }
 
+        // A termékszám nem egyezik (pl. változat-azonosító áll benne), de a rendelésben csak egy túra van: az az.
+        if ($orderId > 0) {
+            $registrationIds = Payment::where('woo_order_id', $orderId)->whereNotNull('registration_id')->distinct()->pluck('registration_id');
+            if ($registrationIds->count() === 1) {
+                return Registration::find($registrationIds->first());
+            }
+        }
+
         // Fizetésre váró rendelésnél még nincs befizetés: ügyfél + túra alapján.
         $tour = Tour::where('woo_product_id', $productId)->first();
         $person = Person::where('email', Str::lower(trim((string) ($row['email'] ?? ''))))->first();

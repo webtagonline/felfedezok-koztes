@@ -22,7 +22,8 @@ return [
     ],
 
     // A túratermékek neve dátummal kezdődik: „2027.01.25-30: FUERTEVENTURA…”, „2026.08.29-09.06: …”, „2026.11.19: …”.
-    'tour_name_pattern' => '/^\s*(\d{4})\.(\d{1,2})\.(\d{1,2})\.?(?:\s*[-–]\s*(?:(\d{1,2})\.)?(\d{1,2})\.?)?\s*[:–-]\s*(.+)$/u',
+    // „2027.01.25-30: NÉV”, „2026.12.30-01.02: NÉV”, és a régi „2021.05.01. NÉV” (kettőspont nélkül) alak is.
+    'tour_name_pattern' => '/^\s*(\d{4})\.(\d{1,2})\.(\d{1,2})\.?(?:\s*[-–]\s*(?:(\d{1,2})\.)?(\d{1,2})\.?)?(?:\s*[:–-]\s*|\s+)(\S.*)$/u',
 
     // Termékkategória (slug) → túratípus. Ami itt nem szerepel és dátummal kezdődik, az „túra”.
     'type_by_category' => [

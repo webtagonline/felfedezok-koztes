@@ -6,6 +6,8 @@ use App\Support\HidSites;
 use App\Enums\PaymentGateway;
 use App\Enums\PaymentType;
 use App\Enums\RegistrationStatus;
+use App\Enums\TourType;
+use App\Enums\TourStatus;
 use App\Models\Pass;
 use App\Models\Payment;
 use App\Models\Registration;
@@ -50,7 +52,7 @@ class OrderImporter
             $touched = [];
 
             foreach ($order['items'] ?? [] as $item) {
-                $tour = $toursSite ? $this->tourFor((int) $item['product_id']) : null;
+                $tour = $toursSite ? $this->tourFor($item, $site) : null;
 
                 if (! $tour) {
                     $productType = $toursSite ? $this->guessType($item) : null;
@@ -177,6 +179,9 @@ class OrderImporter
                     ],
                 );
                 $stats['shop']++;
+            } elseif ($toursSite) {
+                // Korábban webshop-rendelésnek vett, azóta túrának felismert tételek: a régi SHOP-sor törlődik.
+                ShopOrder::where('source_site', $site)->where('woo_order_id', (int) $order['id'])->delete();
             }
         });
 
@@ -219,12 +224,59 @@ class OrderImporter
         $registration->save();
     }
 
-    private function tourFor(int $productId): ?Tour
+    private function tourFor(array $item, string $site): ?Tour
     {
-        $tour = Tour::where('woo_product_id', $productId)->first();
+        $productId = (int) $item['product_id'];
+        $tour = $productId > 0 ? Tour::where('woo_product_id', $productId)->first() : null;
 
-        if (! $tour && $this->productFetcher) {
+        if (! $tour && $productId > 0 && $this->productFetcher) {
             $tour = ($this->productFetcher)($productId);
+        }
+
+        // A terméket azóta törölték (vagy nem kérhető le), de a tétel neve dátumos túra: a rendelésből készül el.
+        return $tour ?? $this->tourFromItem($item, $site);
+    }
+
+    /** Túra a rendelési tételből, ha a webshopban már nincs meg a termék. */
+    private function tourFromItem(array $item, string $site): ?Tour
+    {
+        $productId = (int) $item['product_id'];
+        $name = (string) ($item['name'] ?? '');
+
+        // A változatos termék tételneve: „TERMÉK - Felnőtt” / „TERMÉK - Előleg”: a változat neve lejön.
+        foreach ((array) ($item['attributes'] ?? []) as $value) {
+            $value = trim((string) $value);
+            if ($value !== '' && str_ends_with($name, ' - '.$value)) {
+                $name = mb_substr($name, 0, mb_strlen($name) - mb_strlen(' - '.$value));
+            }
+        }
+
+        $parsed = TourMapper::parseName($name);
+        $type = TourMapper::type(['name' => $name, 'categories' => []]);
+
+        if ($productId <= 0 || $parsed === null || in_array($type, config('hid.non_tour_types', []), true)) {
+            return null;
+        }
+
+        $tour = Tour::firstOrNew(['woo_product_id' => $productId]);
+
+        if (! $tour->exists) {
+            $tour->fill([
+                'source_site' => $site,
+                'name' => $parsed['name'],
+                'start_date' => $parsed['start'],
+                'end_date' => $parsed['end'],
+                'type' => TourType::tryFrom($type) ?? TourType::Tura,
+                'status' => $parsed['end']->lt(today()) ? TourStatus::Lezajlott : TourStatus::Meghirdetett,
+                'woo_status' => 'torolt',
+            ]);
+
+            // Teljes díjas tételből az ár is ismert.
+            if ($this->paymentType($item) === PaymentType::Teljes && (int) $item['quantity'] > 0 && (float) $item['subtotal'] > 0) {
+                $tour->price_full = (int) round((float) $item['subtotal'] / (int) $item['quantity']);
+            }
+
+            $tour->save();
         }
 
         return $tour;

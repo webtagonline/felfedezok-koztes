@@ -81,6 +81,11 @@ class HidImportTest extends TestCase
 
         $this->assertSame('2027-01-02', TourMapper::parseName('2026.12.30-01.02: Szilveszter')['end']->toDateString());
         $this->assertNull(TourMapper::parseName('Kajakos szárazzsák 20 l'));
+
+        // Régi alak, kettőspont nélkül.
+        $old = TourMapper::parseName('2021.05.01. BALATON NYUGAT KAJAKTÚRA');
+        $this->assertSame('2021-05-01', $old['start']->toDateString());
+        $this->assertSame('BALATON NYUGAT KAJAKTÚRA', $old['name']);
     }
 
     public function test_product_becomes_tour_with_prices_and_category(): void
@@ -165,6 +170,20 @@ class HidImportTest extends TestCase
         $deposit = $this->order(9202, 'Előleg', 50000, ['billing' => ['first_name' => 'Anna', 'last_name' => 'Kis', 'email' => 'anna@example.test']]);
         (new OrderImporter)->import($deposit, 'felfedezok.hu');
         $this->assertSame(RegistrationStatus::Eloleg, Registration::where('id', '!=', Registration::min('id'))->firstOrFail()->status);
+    }
+
+    public function test_order_of_deleted_product_creates_tour_from_item(): void
+    {
+        $order = $this->order(9301, 'Felnőtt', 21800, ['status' => 'completed']);
+        $order['items'][0]['product_id'] = 777;
+        $order['items'][0]['name'] = '2021.07.04: Vadon a vadonban: egynapos kajakos Ipoly kaland - Felnőtt';
+        (new OrderImporter)->import($order, 'felfedezok.hu');
+
+        $tour = Tour::where('woo_product_id', 777)->firstOrFail();
+        $this->assertSame('Vadon a vadonban: egynapos kajakos Ipoly kaland', $tour->name);
+        $this->assertSame('2021-07-04', $tour->start_date->toDateString());
+        $this->assertSame(1, $tour->registrations()->count());
+        $this->assertSame(0, ShopOrder::count());
     }
 
     public function test_cancelled_order_removes_its_payment(): void

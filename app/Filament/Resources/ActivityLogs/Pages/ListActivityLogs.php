@@ -22,6 +22,7 @@ class ListActivityLogs extends ListRecords
             'mind' => Tab::make('Mind'),
             'felhasznalo' => Tab::make('Felhasználók')->modifyQueryUsing(fn (Builder $q) => $q->where('log', 'felhasznalo')),
             'webshop' => Tab::make('Webshop')->modifyQueryUsing(fn (Builder $q) => $q->where('log', 'webshop')),
+            'chatgpt' => Tab::make('ChatGPT')->modifyQueryUsing(fn (Builder $q) => $q->where('log', 'chatgpt')),
             'rendszer' => Tab::make('Rendszer')->modifyQueryUsing(fn (Builder $q) => $q->where('log', 'rendszer')),
         ];
     }

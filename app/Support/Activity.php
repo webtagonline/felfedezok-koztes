@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\ActivityLog;
+use App\Models\User;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -35,7 +36,7 @@ class Activity
     /** Ezek változása önmagában nem érdemel bejegyzést. */
     public const IGNORED = ['created_at', 'updated_at', 'source_checksum', 'remember_token'];
 
-    /** @var array{log: string, name: string, site: ?string}|null */
+    /** @var array{log: string, name: string, site: ?string, causer_id?: ?int}|null */
     private static ?array $actor = null;
 
     private static bool $muted = false;
@@ -51,6 +52,15 @@ class Activity
     public static function asSystem(string $name, Closure $callback): mixed
     {
         return static::withActor(['log' => 'rendszer', 'name' => $name, 'site' => null], $callback);
+    }
+
+    /**
+     * A $callback alatt a ChatGPT dolgozik a felhasználó nevében (MCP-kapcsolat):
+     * a naplóban „ChatGPT” fajtával, a felhasználó nevével és azonosítójával jelenik meg.
+     */
+    public static function asChatGpt(User $user, Closure $callback): mixed
+    {
+        return static::withActor(['log' => 'chatgpt', 'name' => $user->name.' (ChatGPT)', 'site' => null, 'causer_id' => $user->getKey()], $callback);
     }
 
     /** A $callback alatt a modellváltozások nem kerülnek naplóba (pl. tömeges első adatátvétel: ott egy összesítő bejegyzés készül). */
@@ -94,7 +104,7 @@ class Activity
             return ActivityLog::create(array_merge([
                 'log' => $actor['log'] ?? ($user ? 'felhasznalo' : 'rendszer'),
                 'event' => $event,
-                'causer_id' => $actor ? null : $user?->getKey(),
+                'causer_id' => $actor ? ($actor['causer_id'] ?? null) : $user?->getKey(),
                 'causer_name' => $actor['name'] ?? ($user?->name ?? 'Rendszer'),
                 'subject_type' => $subject?->getMorphClass(),
                 'subject_id' => $subject?->getKey(),

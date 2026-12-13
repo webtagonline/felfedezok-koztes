@@ -14,6 +14,9 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\URL;
+use Carbon\CarbonInterval;
+use Laravel\Passport\Passport;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -55,6 +58,22 @@ class AppServiceProvider extends ServiceProvider
             'login_failed',
             'Sikertelen belépés: '.mb_substr((string) ($e->credentials['email'] ?? ''), 0, 120),
         )));
+
+        // Éles környezetben minden link https (a ChatGPT OAuth-címei is ebből készülnek).
+        if (str_starts_with((string) config('app.url'), 'https://')) {
+            URL::forceScheme('https');
+        }
+
+        // ChatGPT (MCP): saját, magyar engedélyező oldal; rövid életű hozzáférési token,
+        // a frissítő tokennel a ChatGPT magától megújítja.
+        Passport::authorizationView('mcp.authorize');
+        Passport::tokensCan(array_merge(Passport::$scopes ?? [], [
+            'mcp:use' => 'A kikötő használata ChatGPT-ből',
+            // Ha a kliens frissítő tokent ezzel a névvel kér, ne utasítsuk el (a Passport magától is ad).
+            'offline_access' => 'Frissítő token',
+        ]));
+        Passport::tokensExpireIn(CarbonInterval::hours(max(1, (int) config('mcp.token_hours', 8))));
+        Passport::refreshTokensExpireIn(CarbonInterval::days(max(1, (int) config('mcp.refresh_days', 30))));
 
         // Horizon UI-alapú megjelenés a felfedezok.hu pirosával; a `php artisan filament:assets` másolja ki (deploy.sh).
         FilamentAsset::register([

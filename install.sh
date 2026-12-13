@@ -58,6 +58,9 @@ fi
 say "Adatbázistáblák"
 "$PHP" artisan migrate --force
 
+# A ChatGPT-kapcsolat (OAuth) aláírókulcsai: csak egyszer készülnek, a storage mappában maradnak.
+[ -f storage/oauth-private.key ] || "$PHP" artisan passport:keys
+
 say "Felület fájljai és gyorsítótárak"
 mkdir -p storage/framework/{cache,sessions,views} storage/logs bootstrap/cache
 "$PHP" artisan storage:link 2>/dev/null || true

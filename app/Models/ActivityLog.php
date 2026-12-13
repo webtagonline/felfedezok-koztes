@@ -19,6 +19,7 @@ class ActivityLog extends Model
         'felhasznalo' => 'Felhasználó',
         'webshop' => 'Webshop',
         'rendszer' => 'Rendszer',
+        'chatgpt' => 'ChatGPT',
     ];
 
     public const EVENTS = [
@@ -32,6 +33,9 @@ class ActivityLog extends Model
         'notified' => 'Értesítést küldött',
         'sync' => 'Szinkron',
         'migrate' => 'Adatátvétel',
+        'mcp_read' => 'ChatGPT lekérdezés',
+        'mcp_write' => 'ChatGPT rögzítés',
+        'mcp_revoke' => 'ChatGPT-kapcsolat bontása',
         'error' => 'Hiba',
     ];
 

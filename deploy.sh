@@ -66,10 +66,23 @@ git checkout "$BRANCH"
 git pull --ff-only origin "$BRANCH"
 
 echo "== Csomagok"
+# Új csomag a composer.json-ban (pl. laravel/mcp): a helyi composer.lock-ba csak azok kerülnek be,
+# a többi csomag verziója nem változik.
+if [ -f composer.lock ]; then
+    MISSING="$("$PHP" -r '$j = json_decode(file_get_contents("composer.json"), true); $l = json_decode(file_get_contents("composer.lock"), true); $have = array_column($l["packages"] ?? [], "name"); foreach (array_keys($j["require"] ?? []) as $p) { if (strpos($p, "/") !== false && ! in_array($p, $have, true)) { echo $p, " "; } }')"
+    if [ -n "$MISSING" ]; then
+        echo "   új csomag: $MISSING"
+        # shellcheck disable=SC2086
+        "${COMPOSER[@]}" update $MISSING --with-dependencies --no-dev --no-interaction --no-progress
+    fi
+fi
 "${COMPOSER[@]}" install --no-dev --optimize-autoloader --no-interaction --no-progress
 
 echo "== Adatbázis-változások"
 "$PHP" artisan migrate --force
+
+# A ChatGPT-kapcsolat (OAuth) aláírókulcsai: csak egyszer készülnek, a storage mappában maradnak.
+[ -f storage/oauth-private.key ] || "$PHP" artisan passport:keys
 
 echo "== Gyorsítótárak"
 "$PHP" artisan optimize:clear

@@ -65,6 +65,10 @@ class UserResource extends Resource
                     ->state(fn (User $record) => $record->hasTwoFactor())
                     ->boolean()
                     ->tooltip(fn (User $record) => $record->hasTwoFactor() ? 'Be van állítva' : 'Még nincs beállítva: a következő belépéskor kéri'),
+                IconColumn::make('chatgpt')->label('ChatGPT')
+                    ->state(fn (User $record) => $record->hasChatGptAccess())
+                    ->boolean()
+                    ->tooltip(fn (User $record) => $record->hasChatGptAccess() ? 'Van élő ChatGPT-kapcsolata' : 'Nincs ChatGPT-kapcsolata'),
             ])
             ->recordActions([
                 EditAction::make(),
@@ -80,6 +84,19 @@ class UserResource extends Resource
                     ->action(function (User $record) {
                         $record->resetTwoFactor();
                         Notification::make()->title('A kétlépcsős azonosítás visszaállítva')->success()->send();
+                    }),
+                Action::make('chatgpt_bontas')
+                    ->label('ChatGPT-kapcsolat bontása')
+                    ->icon('heroicon-o-link-slash')
+                    ->color('danger')
+                    ->visible(fn (User $record) => $record->hasChatGptAccess())
+                    ->requiresConfirmation()
+                    ->modalHeading('ChatGPT-kapcsolat bontása')
+                    ->modalDescription('A felhasználó ChatGPT-je azonnal elveszíti a hozzáférést a kikötőhöz. Újra csatlakozni a ChatGPT-ben, belépéssel és engedélyezéssel lehet. A művelet a naplóba kerül.')
+                    ->modalSubmitActionLabel('Bontom')
+                    ->action(function (User $record) {
+                        $record->revokeChatGptAccess();
+                        Notification::make()->title('A ChatGPT-kapcsolat megszűnt')->success()->send();
                     }),
             ]);
     }

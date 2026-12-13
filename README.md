@@ -129,3 +129,32 @@ Mindkét felületen (iroda, túravezetők) kötelező a kétlépcsős azonosít�
 - Ha az egyetlen irodai felhasználó zárta ki magát: `php artisan felfedezok:ketlepcsos-torles email@cim.hu`
 - A titkos kulcs és a tartalékkódok titkosítva tárolódnak, a naplóba csak annyi kerül, hogy beállították vagy visszaállították.
 
+
+## ChatGPT-kapcsolat (MCP)
+
+A kikötő MCP-szervere: **https://kikoto.felfedezok.hu/mcp** (Laravel MCP + Passport, OAuth 2.1).
+A ChatGPT a felhasználó nevében dolgozik: belépés a kikötő saját belépőoldalán (jelszó + 2FA), utána egy
+„Engedélyezem” gomb. Csak **aktív irodai felhasználó, beállított kétlépcsős azonosítással** használhatja;
+ezt minden egyes hívásnál újra ellenőrzi (letiltás, szerepváltás, 2FA-visszaállítás azonnal elvágja).
+
+Eszközök:
+
+| Olvasás (jóváhagyás nélkül) | Írás (a ChatGPT rákérdez) |
+|---|---|
+| `ki-vagyok`, `turak`, `tura-adatlap`, `jelentkezesek`, `ugyfelek-keresese`, `ugyfel-elozmenyei`, `szintlepesre-erett-ugyfelek`, `inaktiv-ugyfelek`, `berletek`, `hirlevel-kampanyok`, `vezetoi-osszesito` | `tura-letrehozasa` (tervezet), `tura-masolasa` (tervezet, új dátum), `jelentkezes-rogzitese` (telefonos/e-mailes), `megjegyzes-hozzaadasa`, `teendo-letrehozasa` |
+
+Szabályok:
+- Az írás csak a kikötőbe megy; a webshopba, a Mailsterbe, a Billingóba nem ír semmit. Az új túra „Tervezett”, a webshop-terméket az iroda hozza létre.
+- Egészségügyi adat, edzésadat, az adatlapok személyes részletei és a szabad szöveges megjegyzések (belső / ügyfél / logisztikai) **nem mennek ki** (`app/Mcp/Support/Present.php`, teszt: `tests/Feature/McpTest.php`).
+- Minden hívás a Naplóba kerül „ChatGPT” fajtával, „Név (ChatGPT)” szereplővel; az általa rögzített változások is.
+- A Felhasználók listában látszik, kinek van élő ChatGPT-kapcsolata, és a „ChatGPT-kapcsolat bontása” gombbal azonnal megszüntethető.
+
+Telepítés a szerveren: a `deploy.sh` mindent elvégez (új csomagok, táblák, `passport:keys` egyszer). A kulcsok a `storage/oauth-*.key` fájlokban vannak – ezeket ne töröld, különben minden ChatGPT-kapcsolatot újra kell engedélyezni.
+
+Beállítás a ChatGPT-ben (Business; csak admin/tulajdonos):
+1. Workspace settings → Permissions & roles → **Developer mode / Create custom MCP connectors** bekapcsolása; utána a saját Settings → Apps → Advanced settings alatt is.
+2. Settings → Apps → **Create**: név „Felfedezők kikötő”, MCP Server URL `https://kikoto.felfedezok.hu/mcp`, Authentication **OAuth** (a többi mező üresen marad: a ChatGPT magát regisztrálja).
+3. A felugró ablakban belépés a kikötőbe (2FA), majd **Engedélyezem**. A ChatGPT beolvassa az eszközöket.
+4. Kipróbálás egy új beszélgetésben (az alkalmazást kiválasztva), majd Workspace settings → Apps → Drafts → **Publish**, hogy az iroda többi tagja is használhassa. Mindenki a saját kikötő-belépésével engedélyezi magának.
+
+Ha új eszköz jön (frissítés után), a ChatGPT-ben az alkalmazás Manage → **Refresh** kell, mert az eszközlistát pillanatképként tárolja.

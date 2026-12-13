@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\LogsActivity;
+use App\Support\Activity;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthentication;
@@ -15,15 +16,20 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Passport\Contracts\OAuthenticatable;
+use Laravel\Passport\HasApiTokens;
+use Laravel\Passport\RefreshToken;
+use Laravel\Passport\Token;
 
 /**
  * Felhasználó. A belépéshez kötelező a kétlépcsős azonosítás hitelesítő alkalmazással
  * (a titkos kulcs és a tartalékkódok titkosítva tárolódnak, a naplóba nem kerülnek).
+ * A ChatGPT-kapcsolat (MCP) OAuth-tokenjei Passporttal készülnek, a felhasználó nevében.
  */
-class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
+class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery, OAuthenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, InteractsWithAppAuthentication, InteractsWithAppAuthenticationRecovery, LogsActivity, Notifiable;
+    use HasApiTokens, HasFactory, InteractsWithAppAuthentication, InteractsWithAppAuthenticationRecovery, LogsActivity, Notifiable;
 
     protected static string $activityNoun = 'Felhasználó';
 
@@ -63,11 +69,49 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return filled($this->app_authentication_secret);
     }
 
-    /** Elveszett telefon esetén: a következő belépéskor újra be kell állítania. */
+    /**
+     * Elveszett telefon esetén: a következő belépéskor újra be kell állítania.
+     * A ChatGPT-kapcsolata is megszűnik (újra engedélyeznie kell).
+     */
     public function resetTwoFactor(): void
     {
         $this->saveAppAuthenticationSecret(null);
         $this->saveAppAuthenticationRecoveryCodes(null);
+        $this->revokeChatGptAccess();
+    }
+
+    /**
+     * ChatGPT-n keresztül csak aktív irodai felhasználó dolgozhat, akinek be van
+     * állítva a kétlépcsős azonosítás. A túravezetők nem használják a ChatGPT-t.
+     */
+    public function canUseChatGpt(): bool
+    {
+        return (bool) $this->active && $this->isOffice() && $this->hasTwoFactor();
+    }
+
+    /** Van-e érvényes (vissza nem vont, le nem járt) ChatGPT-tokenje. */
+    public function hasChatGptAccess(): bool
+    {
+        return $this->tokens()->where('revoked', false)->where('expires_at', '>', now())->exists()
+            || RefreshToken::query()->where('revoked', false)->where('expires_at', '>', now())
+                ->whereIn('access_token_id', $this->tokens()->select('id'))->exists();
+    }
+
+    /** A ChatGPT-kapcsolat bontása: minden hozzáférési és frissítő token visszavonása (naplózva). */
+    public function revokeChatGptAccess(): int
+    {
+        $ids = $this->tokens()->where('revoked', false)->pluck('id');
+
+        if ($ids->isEmpty()) {
+            return 0;
+        }
+
+        RefreshToken::query()->whereIn('access_token_id', $ids)->update(['revoked' => true]);
+        $count = Token::query()->whereIn('id', $ids)->update(['revoked' => true]);
+
+        Activity::log('mcp_revoke', 'ChatGPT-kapcsolat bontva', $this, ['visszavont_tokenek' => $count]);
+
+        return $count;
     }
 
     public function isOffice(): bool

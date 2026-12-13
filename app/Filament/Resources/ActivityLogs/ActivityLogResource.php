@@ -94,6 +94,7 @@ class ActivityLogResource extends Resource
                     ->color(fn (string $state) => match ($state) {
                         'felhasznalo' => 'primary',
                         'webshop' => 'info',
+                        'chatgpt' => 'success',
                         default => 'gray',
                     }),
                 TextColumn::make('causer_name')->label('Ki')->searchable()->placeholder('–'),

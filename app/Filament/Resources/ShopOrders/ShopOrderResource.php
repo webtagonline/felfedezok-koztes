@@ -50,7 +50,9 @@ class ShopOrderResource extends Resource
                     ->formatStateUsing(fn ($state, ShopOrder $record) => collect($record->items)->map(fn ($i) => $i['quantity'].' × '.$i['name'])->implode(', ')),
                 TextColumn::make('status')->label('Állapot')->badge(),
                 TextColumn::make('total')->label('Összeg')->money('HUF', locale: 'hu', decimalPlaces: 0)->alignEnd()
-                    ->summarize(Sum::make()->label('Összesen')->money('HUF', locale: 'hu', decimalPlaces: 0)),
+                    // Csak a fizetett (feldolgozás alatt / teljesített) rendelések számítanak bevételnek.
+                    ->summarize(Sum::make()->label('Fizetett összesen')->money('HUF', locale: 'hu', decimalPlaces: 0)
+                        ->query(fn ($query) => $query->whereIn('status', config('hid.paid_statuses')))),
                 TextColumn::make('invoice_number')->label('Számla')->placeholder('–')->toggleable(),
             ])
             ->filters([

@@ -118,6 +118,7 @@ class OrderImporter
                         'woo_order_id' => (int) $order['id'],
                         'source_site' => $site,
                         'type' => $type,
+                        'quantity' => max(1, (int) $item['quantity']),
                         'gateway' => $this->gateway($order),
                         'amount' => (int) round((float) $item['total'] + (float) $item['total_tax']),
                         'paid_at' => $this->date($order['date_paid'] ?? null) ?? $this->date($order['date_created'] ?? null),
@@ -134,8 +135,13 @@ class OrderImporter
                 $touched[$registration->id] = $registration;
             }
 
+            // Lemondott / sikertelen rendelés: a hozzá rögzített visszatérítések is törlődnek (nettó nem mozdult pénz).
+            if (! $isPaid && ! $isAwaiting) {
+                Payment::where('woo_order_id', (int) $order['id'])->whereNotNull('woo_refund_id')->delete();
+            }
+
             // Visszatérítések: negatív befizetés az első túrás jelentkezésen.
-            $refundTarget = reset($touched) ?: null;
+            $refundTarget = $isPaid ? (reset($touched) ?: null) : null;
             foreach ($order['refunds'] ?? [] as $refund) {
                 if (! $refundTarget) {
                     break;
@@ -154,6 +160,7 @@ class OrderImporter
             }
 
             foreach ($touched as $registration) {
+                $this->refreshHeadcount($registration->fresh());
                 $this->refreshStatus($registration->fresh(), $status);
             }
 
@@ -189,6 +196,20 @@ class OrderImporter
     }
 
     /**
+     * A létszám a rendelésekből: az előleg- és teljes díjas tételek mennyiségének összege
+     * (két külön rendelés egy-egy főre = 2 fő; a 2. részlet nem új hely).
+     */
+    public function refreshHeadcount(Registration $registration): void
+    {
+        $seats = (int) $registration->payments()->where('amount', '>', 0)
+            ->whereIn('type', [PaymentType::Eloleg, PaymentType::Teljes])->sum('quantity');
+
+        if ($seats > 0 && $seats !== (int) $registration->headcount) {
+            $registration->update(['headcount' => $seats]);
+        }
+    }
+
+    /**
      * Az automatikusan kezelt állapotokat (előleg / kifizetve) a befizetésekből számolja.
      * A kézzel beállított állapotot (várólista, átjelentkezett) nem írja felül.
      */
@@ -207,10 +228,22 @@ class OrderImporter
         $depositOnly = $registration->payments()->where('amount', '>', 0)->exists()
             && ! $registration->payments()->where('amount', '>', 0)->where('type', '!=', PaymentType::Eloleg)->exists();
 
+        // Teljesen kifizetett helyek: a „teljes díj” és a „2. részlet” tételek mennyisége.
+        $fullyPaidSeats = (int) $registration->payments()->where('amount', '>', 0)
+            ->whereIn('type', [PaymentType::Teljes, PaymentType::Reszlet])->sum('quantity');
+        $seatsCovered = $orderPaid && $fullyPaidSeats > 0 && $fullyPaidSeats >= (int) $registration->headcount;
+
+        // Kedvezménnyel (kupon, tagi ár, kosárkedvezmény) fizetett teljes díj: a különbözet kedvezmény, nem hátralék.
+        if ($seatsCovered && $due > $paid && $paid > 0) {
+            $registration->discount_total = (int) $registration->discount_total + ($due - $paid);
+            $due = $registration->amountDue();
+        }
+
         $registration->status = match (true) {
             in_array($orderStatus, config('hid.refunded_statuses'), true) && $paid <= 0 => RegistrationStatus::Visszaterites,
             ! $hasPayments && in_array($orderStatus, config('hid.cancelled_statuses'), true) => RegistrationStatus::Lemondva,
             $due > 0 && $paid >= $due => RegistrationStatus::Kifizetve,
+            $seatsCovered => RegistrationStatus::Kifizetve,
             // Nincs fizetendő (bérlettel, kuponnal, 0 Ft-ért foglalt alkalom), vagy a túrának nincs ára,
             // de a rendelés fizetve és nem csak előleg ment be: kifizetett.
             $due <= 0 && $orderPaid && ! $depositOnly => RegistrationStatus::Kifizetve,

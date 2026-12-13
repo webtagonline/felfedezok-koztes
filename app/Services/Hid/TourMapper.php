@@ -25,16 +25,22 @@ class TourMapper
             return null;
         }
 
+        // Csoportok: 1–3 kezdés, 4 záró év (ha meg van adva), 5 záró hónap, 6 záró nap, 7 név.
         $end = $start->copy();
-        if (($m[5] ?? '') !== '') {
-            $endMonth = ($m[4] ?? '') !== '' ? (int) $m[4] : $start->month;
-            $end = Carbon::create($start->year, $endMonth, (int) $m[5])->startOfDay();
+        if (($m[6] ?? '') !== '') {
+            $endYear = ($m[4] ?? '') !== '' ? (int) $m[4] : $start->year;
+            $endMonth = ($m[5] ?? '') !== '' ? (int) $m[5] : $start->month;
+            try {
+                $end = Carbon::create($endYear, $endMonth, (int) $m[6])->startOfDay();
+            } catch (\Throwable) {
+                $end = $start->copy();
+            }
             if ($end->lt($start)) {
                 $end->addYear(); // pl. 12.30–01.02.
             }
         }
 
-        return ['start' => $start, 'end' => $end, 'name' => trim($m[6])];
+        return ['start' => $start, 'end' => $end, 'name' => trim($m[7])];
     }
 
     public static function categorySlugs(array $product): array

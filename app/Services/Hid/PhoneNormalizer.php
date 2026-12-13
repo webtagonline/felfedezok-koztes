@@ -2,7 +2,7 @@
 
 namespace App\Services\Hid;
 
-/** Magyar telefonszámok egységes +36-os alakra: „06 30 123 4567”, „20/2115050”, „=+36302769872”, „6304153437.0”. */
+/** Magyar telefonszámok egységes +36-os alakra: „06 30 123 4567”, „20/2115050”, „=+36302769872”, „6304153437.0”, „0036301234567”. */
 class PhoneNormalizer
 {
     public static function normalize(?string $phone): ?string
@@ -20,6 +20,13 @@ class PhoneNormalizer
             return null;
         }
 
+        // Nemzetközi előhívó „00”-val („0036…”), vagy elírva „036…”.
+        if (str_starts_with($digits, '00')) {
+            return '+'.substr($digits, 2);
+        }
+        if (str_starts_with($digits, '036') && strlen($digits) >= 11) {
+            return '+'.substr($digits, 1);
+        }
         if (str_starts_with($digits, '36') && strlen($digits) >= 10) {
             return '+'.$digits;
         }

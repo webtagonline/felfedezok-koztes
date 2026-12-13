@@ -58,8 +58,10 @@ class ParticipantImporter
             $result = 'created';
         }
 
-        // A jelentkezés létszáma legalább annyi, ahány adatlap tartozik hozzá.
-        $count = $registration->participants()->count();
+        // A jelentkezés létszáma legalább annyi, ahány különböző nevű adatlap tartozik hozzá
+        // (ugyanaz a vendég kétszer kitöltve nem két fő).
+        $count = $registration->participants()->pluck('name')
+            ->map(fn ($name) => mb_strtolower(trim((string) $name)))->filter()->unique()->count();
         if ($count > $registration->headcount) {
             $registration->update(['headcount' => $count]);
         }

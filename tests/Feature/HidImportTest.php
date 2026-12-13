@@ -86,6 +86,12 @@ class HidImportTest extends TestCase
         $old = TourMapper::parseName('2021.05.01. BALATON NYUGAT KAJAKTÚRA');
         $this->assertSame('2021-05-01', $old['start']->toDateString());
         $this->assertSame('BALATON NYUGAT KAJAKTÚRA', $old['name']);
+
+        // Évet átlépő időszak és „-tól” alak.
+        $season = TourMapper::parseName('2025.11.16-2026.02.08: Tengerikajakos MEDENCÉS SZABAD GYAKORLÁS');
+        $this->assertSame('2026-02-08', $season['end']->toDateString());
+        $this->assertSame('Tengerikajakos MEDENCÉS SZABAD GYAKORLÁS', $season['name']);
+        $this->assertSame('Tavaszi medencés', TourMapper::parseName('2027.02.14-tól: Tavaszi medencés')['name']);
     }
 
     public function test_product_becomes_tour_with_prices_and_category(): void
@@ -184,6 +190,43 @@ class HidImportTest extends TestCase
         $this->assertSame('2021-07-04', $tour->start_date->toDateString());
         $this->assertSame(1, $tour->registrations()->count());
         $this->assertSame(0, ShopOrder::count());
+    }
+
+    public function test_discounted_full_payment_is_paid_and_separate_orders_add_up(): void
+    {
+        (new ProductImporter)->import($this->product(), 'felfedezok.hu');
+        $importer = new OrderImporter;
+
+        // Tagi kedvezménnyel fizetett teljes díj (a tétel ára már a kedvezményes): kifizetett, hátralék nincs.
+        $full = $this->order(9401, 'Teljes túradíj', 127500, ['status' => 'completed']);
+        $full['items'][0]['quantity'] = 1;
+        $importer->import($full, 'felfedezok.hu');
+        $registration = Registration::firstOrFail();
+        $this->assertSame(RegistrationStatus::Kifizetve, $registration->status);
+        $this->assertSame(0, $registration->balance());
+
+        // Ugyanaz a vendég egy második rendelésben még egy főre előleget fizet: 2 fő, és már nem kifizetett.
+        $second = $this->order(9402, 'Előleg', 50000);
+        $second['items'][0]['quantity'] = 1;
+        $importer->import($second, 'felfedezok.hu');
+        $registration->refresh();
+        $this->assertSame(2, $registration->headcount);
+        $this->assertSame(RegistrationStatus::Eloleg, $registration->status);
+    }
+
+    public function test_cancelled_order_with_refund_leaves_no_negative_payment(): void
+    {
+        (new ProductImporter)->import($this->product(), 'felfedezok.hu');
+        $importer = new OrderImporter;
+        $importer->import($this->order(9501, 'Előleg', 100000), 'felfedezok.hu');
+
+        $importer->import($this->order(9501, 'Előleg', 100000, [
+            'status' => 'cancelled',
+            'refunds' => [['id' => 95011, 'amount' => 100000, 'date' => '2026-12-06T08:00:00+00:00', 'reason' => '']],
+        ]), 'felfedezok.hu');
+
+        $this->assertSame(0, Payment::count());
+        $this->assertSame(RegistrationStatus::Lemondva, Registration::firstOrFail()->status);
     }
 
     public function test_cancelled_order_removes_its_payment(): void

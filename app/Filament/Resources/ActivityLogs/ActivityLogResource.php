@@ -55,7 +55,7 @@ class ActivityLogResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return static::configureTable($table)
+        return static::logTable($table)
             ->filters([
                 SelectFilter::make('log')->label('Fajta')->options(ActivityLog::LOGS),
                 SelectFilter::make('event')->label('Esemény')->options(ActivityLog::EVENTS)->multiple(),
@@ -82,7 +82,7 @@ class ActivityLogResource extends Resource
     }
 
     /** Közös táblázat a Napló oldalnak és az Előzmények fülnek. */
-    public static function configureTable(Table $table, bool $withSubject = true): Table
+    public static function logTable(Table $table, bool $withSubject = true): Table
     {
         return $table
             ->defaultSort('id', 'desc')

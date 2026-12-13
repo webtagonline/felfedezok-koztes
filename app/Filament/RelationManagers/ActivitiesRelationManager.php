@@ -15,7 +15,7 @@ class ActivitiesRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
-        return ActivityLogResource::configureTable($table, withSubject: false);
+        return ActivityLogResource::logTable($table, withSubject: false);
     }
 
     public function isReadOnly(): bool

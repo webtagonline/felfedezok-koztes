@@ -20,6 +20,11 @@ class ShopOrderResource extends Resource
 {
     protected static ?string $model = ShopOrder::class;
 
+    public const STATUSES = [
+        'processing' => 'Feldolgozás alatt', 'completed' => 'Teljesítve', 'on-hold' => 'Várakozik',
+        'pending' => 'Fizetésre vár', 'cancelled' => 'Törölve', 'refunded' => 'Visszatérítve', 'failed' => 'Sikertelen',
+    ];
+
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-shopping-bag';
 
     protected static string|UnitEnum|null $navigationGroup = 'Pénzügy';
@@ -47,8 +52,20 @@ class ShopOrderResource extends Resource
                 TextColumn::make('person.email')->label('Vevő')->searchable()
                     ->description(fn (ShopOrder $record) => $record->person?->full_name),
                 TextColumn::make('items')->label('Tételek')->wrap()
-                    ->formatStateUsing(fn ($state, ShopOrder $record) => collect($record->items)->map(fn ($i) => $i['quantity'].' × '.$i['name'])->implode(', ')),
-                TextColumn::make('status')->label('Állapot')->badge(),
+                    ->formatStateUsing(fn ($state, ShopOrder $record) => collect($record->items)->map(fn ($i) => $i['quantity'].' × '.$i['name'])->implode(', '))
+                    ->url(fn (ShopOrder $record) => ($tourId = collect($record->items)->pluck('tour_id')->filter()->first())
+                        ? \App\Filament\Resources\Tours\TourResource::getUrl('edit', ['record' => $tourId]) : null),
+                TextColumn::make('kind')->label('Fajta')->badge()
+                    ->formatStateUsing(fn (?string $state) => ['tura' => 'Túra', 'shop' => 'Termék', 'vegyes' => 'Túra + termék'][$state] ?? $state)
+                    ->color(fn (?string $state) => ['tura' => 'primary', 'shop' => 'info', 'vegyes' => 'warning'][$state] ?? 'gray'),
+                TextColumn::make('status')->label('Állapot')->badge()
+                    ->formatStateUsing(fn (?string $state) => self::STATUSES[$state] ?? $state)
+                    ->color(fn (?string $state) => match ($state) {
+                        'processing', 'completed' => 'success',
+                        'on-hold', 'pending' => 'warning',
+                        'cancelled', 'failed', 'refunded' => 'danger',
+                        default => 'gray',
+                    }),
                 TextColumn::make('total')->label('Összeg')->money('HUF', locale: 'hu', decimalPlaces: 0)->alignEnd()
                     // Csak a fizetett (feldolgozás alatt / teljesített) rendelések számítanak bevételnek.
                     ->summarize(Sum::make()->label('Fizetett összesen')->money('HUF', locale: 'hu', decimalPlaces: 0)
@@ -58,10 +75,7 @@ class ShopOrderResource extends Resource
             ->filters([
                 SelectFilter::make('source_site')->label('Oldal')
                     ->options(fn () => array_combine(array_keys(config('hid.sites')), array_keys(config('hid.sites')))),
-                SelectFilter::make('status')->label('Állapot')->options([
-                    'processing' => 'Feldolgozás alatt', 'completed' => 'Teljesítve', 'on-hold' => 'Várakozik',
-                    'pending' => 'Fizetésre vár', 'cancelled' => 'Törölve', 'refunded' => 'Visszatérítve', 'failed' => 'Sikertelen',
-                ]),
+                SelectFilter::make('status')->label('Állapot')->options(self::STATUSES),
                 Filter::make('idoszak')->label('Időszak')
                     ->form([
                         DatePicker::make('from')->label('Ettől'),

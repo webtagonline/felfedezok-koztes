@@ -189,7 +189,9 @@ class HidImportTest extends TestCase
         $this->assertSame('Vadon a vadonban: egynapos kajakos Ipoly kaland', $tour->name);
         $this->assertSame('2021-07-04', $tour->start_date->toDateString());
         $this->assertSame(1, $tour->registrations()->count());
-        $this->assertSame(0, ShopOrder::count());
+        // A túrás rendelés is látszik a Webshop-rendelések között, túrás jelöléssel.
+        $this->assertSame('tura', ShopOrder::sole()->kind);
+        $this->assertSame($tour->id, ShopOrder::sole()->items[0]['tour_id']);
     }
 
     public function test_discounted_full_payment_is_paid_and_separate_orders_add_up(): void
@@ -252,6 +254,7 @@ class HidImportTest extends TestCase
         $this->assertSame(0, Registration::count());
         $this->assertSame(1, ShopOrder::count());
         $this->assertEquals(12990, ShopOrder::first()->total);
+        $this->assertSame('shop', ShopOrder::first()->kind);
     }
 
     public function test_participant_row_is_mapped_and_linked(): void

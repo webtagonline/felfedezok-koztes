@@ -49,10 +49,14 @@ class OrderImporter
 
             $person = PersonResolver::fromBilling($order['billing'] ?? [], (int) ($order['customer_id'] ?? 0), $site);
             $shopItems = [];
+            $tourItemIds = [];
             $touched = [];
 
             foreach ($order['items'] ?? [] as $item) {
                 $tour = $toursSite ? $this->tourFor($item, $site) : null;
+                if ($tour) {
+                    $tourItemIds[(int) ($item['id'] ?? 0)] = $tour->id;
+                }
 
                 if (! $tour) {
                     $productType = $toursSite ? $this->guessType($item) : null;
@@ -94,6 +98,13 @@ class OrderImporter
                     'customer_note' => ($order['customer_note'] ?? '') ?: null,
                 ]);
                 $stats['registrations'] += $existing ? 0 : 1;
+
+                // A jelentkezés dátuma a (legkorábbi) rendelés dátuma, nem az átvételé.
+                $orderedAt = $this->date($order['date_created'] ?? null);
+                if ($orderedAt && (! $registration->created_at || $orderedAt->lt($registration->created_at))) {
+                    $registration->created_at = $orderedAt;
+                    $registration->saveQuietly();
+                }
 
                 $type = $this->paymentType($item);
 
@@ -164,31 +175,39 @@ class OrderImporter
                 $this->refreshStatus($registration->fresh(), $status);
             }
 
-            if ($shopItems || ! $toursSite) {
-                ShopOrder::updateOrCreate(
-                    ['source_site' => $site, 'woo_order_id' => (int) $order['id']],
-                    [
-                        'number' => $order['number'] ?? null,
-                        'person_id' => $person?->id,
-                        'status' => $status,
-                        'currency' => $order['currency'] ?? 'HUF',
-                        'total' => $toursSite ? array_sum(array_map(fn ($i) => (float) $i['total'] + (float) $i['total_tax'], $shopItems)) : (float) ($order['total'] ?? 0),
-                        'total_refunded' => (float) ($order['total_refunded'] ?? 0),
-                        'payment_method' => $order['payment_method_title'] ?? $order['payment_method'] ?? null,
-                        'ordered_at' => $this->date($order['date_created'] ?? null),
-                        'paid_at' => $this->date($order['date_paid'] ?? null),
-                        'items' => array_map(fn ($i) => [
-                            'product_id' => $i['product_id'], 'name' => $i['name'], 'quantity' => $i['quantity'],
-                            'total' => round((float) $i['total'] + (float) $i['total_tax'], 2),
-                        ], $toursSite ? $shopItems : ($order['items'] ?? [])),
-                        'coupons' => $order['coupons'] ?? [],
-                        'invoice_number' => $this->invoiceNumber($order),
-                    ],
-                );
+            // Minden rendelés bekerül a Webshop-rendelések közé (a túrás is), a tételeknél jelölve, melyik túra.
+            $shopTotal = array_sum(array_map(fn ($i) => (float) $i['total'] + (float) $i['total_tax'], $shopItems));
+            $kind = match (true) {
+                ! $toursSite || $tourItemIds === [] => 'shop',
+                $shopItems === [] => 'tura',
+                default => 'vegyes',
+            };
+
+            ShopOrder::updateOrCreate(
+                ['source_site' => $site, 'woo_order_id' => (int) $order['id']],
+                [
+                    'number' => $order['number'] ?? null,
+                    'person_id' => $person?->id,
+                    'status' => $status,
+                    'kind' => $kind,
+                    'currency' => $order['currency'] ?? 'HUF',
+                    'total' => (float) ($order['total'] ?? 0),
+                    'shop_total' => $toursSite ? $shopTotal : (float) ($order['total'] ?? 0),
+                    'total_refunded' => (float) ($order['total_refunded'] ?? 0),
+                    'payment_method' => $order['payment_method_title'] ?? $order['payment_method'] ?? null,
+                    'ordered_at' => $this->date($order['date_created'] ?? null),
+                    'paid_at' => $this->date($order['date_paid'] ?? null),
+                    'items' => array_map(fn ($i) => [
+                        'product_id' => $i['product_id'], 'name' => $i['name'], 'quantity' => $i['quantity'],
+                        'total' => round((float) $i['total'] + (float) $i['total_tax'], 2),
+                        'tour_id' => $tourItemIds[(int) ($i['id'] ?? 0)] ?? null,
+                    ], $order['items'] ?? []),
+                    'coupons' => $order['coupons'] ?? [],
+                    'invoice_number' => $this->invoiceNumber($order),
+                ],
+            );
+            if ($kind !== 'tura') {
                 $stats['shop']++;
-            } elseif ($toursSite) {
-                // Korábban webshop-rendelésnek vett, azóta túrának felismert tételek: a régi SHOP-sor törlődik.
-                ShopOrder::where('source_site', $site)->where('woo_order_id', (int) $order['id'])->delete();
             }
         });
 

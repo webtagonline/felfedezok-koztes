@@ -27,12 +27,18 @@ class HidEventController
                 continue;
             }
 
-            HidEvent::create([
-                'source_site' => $site,
-                'event' => $event['event'],
-                'object_id' => (int) ($event['id'] ?? 0),
-                'occurred_at' => isset($event['at']) ? Carbon::parse($event['at']) : now(),
-            ]);
+            // Ugyanarra a tételre már várakozó értesítés elég egyszer (pl. készletváltozásnál sokszor jön).
+            $pending = HidEvent::where('source_site', $site)->where('event', $event['event'])
+                ->where('object_id', (int) ($event['id'] ?? 0))->where('status', 'pending')->exists();
+
+            if (! $pending) {
+                HidEvent::create([
+                    'source_site' => $site,
+                    'event' => $event['event'],
+                    'object_id' => (int) ($event['id'] ?? 0),
+                    'occurred_at' => isset($event['at']) ? Carbon::parse($event['at']) : now(),
+                ]);
+            }
             $stored++;
         }
 

@@ -91,7 +91,7 @@ class HidMigrate extends Command
             'jelentkezések' => Registration::count(),
             'befizetések' => Payment::count(),
             'résztvevők' => Participant::count(),
-            'SHOP-rendelések' => ShopOrder::count(),
+            'webshop-rendelések' => ShopOrder::count(),
             'hírlevél-feliratkozók' => DB::table('newsletter_subscribers')->count(),
         ];
     }

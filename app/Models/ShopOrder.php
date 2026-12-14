@@ -14,7 +14,7 @@ class ShopOrder extends Model
     protected static string $activityNoun = 'Webshop-rendelés';
 
     protected $fillable = [
-        'source_site', 'woo_order_id', 'number', 'person_id', 'status', 'currency', 'total', 'total_refunded',
+        'source_site', 'woo_order_id', 'number', 'person_id', 'status', 'kind', 'currency', 'total', 'shop_total', 'total_refunded',
         'payment_method', 'ordered_at', 'paid_at', 'items', 'coupons', 'invoice_number',
     ];
 

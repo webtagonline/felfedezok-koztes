@@ -161,6 +161,27 @@ class RowToneTest extends TestCase
         $this->get('/')->assertOk()->assertSee('felfedezok-theme.css?v='.$hash, false);
     }
 
+    public function test_guest_page_lists_every_webshop_order_including_vouchers(): void
+    {
+        $this->office();
+        $anna = Person::create(['email' => 'utalvany.anna@example.test', 'last_name' => 'Utalvány', 'first_name' => 'Anna']);
+        $other = Person::create(['email' => 'masik@example.test', 'last_name' => 'Másik', 'first_name' => 'Vendég']);
+        $order = fn (Person $person, int $id, string $item, array $extra = []) => ShopOrder::create($extra + ['source_site' => 'felfedezok.hu', 'woo_order_id' => $id, 'number' => (string) $id,
+            'person_id' => $person->id, 'status' => 'completed', 'kind' => 'shop', 'total' => 15000, 'ordered_at' => now(), 'items' => [['name' => $item, 'quantity' => 1, 'total' => 15000]]]);
+        // Az utalvány nem túra, ezért jelentkezés nem lesz belőle: a vendég adatlapján a Webshop-rendelések fülön látszik.
+        $voucher = $order($anna, 9101, 'Ajándékutalvány – 15000 Ft');
+        $paidWithVoucher = $order($anna, 9102, 'Evezős kesztyű', ['total' => 0, 'status' => 'processing', 'coupons' => ['AJANDEK-15']]);
+        $notHers = $order($other, 9103, 'Szárazzsák');
+
+        Livewire::test(\App\Filament\Resources\People\RelationManagers\ShopOrdersRelationManager::class, ['ownerRecord' => $anna, 'pageClass' => \App\Filament\Resources\People\Pages\EditPerson::class])
+            ->assertSuccessful()
+            ->assertCanSeeTableRecords([$voucher, $paidWithVoucher])
+            ->assertCanNotSeeTableRecords([$notHers])
+            ->assertSee('Ajándékutalvány – 15000 Ft')
+            ->assertSee('AJANDEK-15');
+        $this->get(\App\Filament\Resources\People\PersonResource::getUrl('edit', ['record' => $anna]))->assertOk()->assertSee('Webshop-rendelések');
+    }
+
     public function test_duplicates_page_marks_the_record_with_the_most_registrations(): void
     {
         $this->office();

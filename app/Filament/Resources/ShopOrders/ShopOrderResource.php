@@ -77,18 +77,19 @@ class ShopOrderResource extends Resource
         return false;
     }
 
-    public static function table(Table $table): Table
+    /**
+     * A rendelések oszlopai; a vendég adatlapján a „Vevő” oszlop nélkül (ott mind az övé).
+     *
+     * @return array<int, TextColumn>
+     */
+    public static function tableColumns(bool $withBuyer = true): array
     {
-        return $table
-            ->recordClasses(fn (ShopOrder $record) => RowTone::order($record))
-            ->defaultSort('ordered_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('person'))
-            ->columns([
+        return array_values(array_filter([
                 TextColumn::make('ordered_at')->label('Dátum')->dateTime('Y.m.d. H:i')->sortable(),
                 TextColumn::make('number')->label('Rendelés')->searchable()
                     ->description(fn (ShopOrder $record) => $record->source_site),
-                TextColumn::make('person.email')->label('Vevő')->searchable()
-                    ->description(fn (ShopOrder $record) => $record->person?->full_name),
+                $withBuyer ? TextColumn::make('person.email')->label('Vevő')->searchable()
+                    ->description(fn (ShopOrder $record) => $record->person?->full_name) : null,
                 // Egyetlen szövegként adjuk át: tömb-állapotnál a tábla tételenként újra kiírná az egész felsorolást.
                 TextColumn::make('tetelek')->label('Tételek')->wrap()
                     ->state(fn (ShopOrder $record) => collect($record->items)->map(fn ($i) => $i['quantity'].' × '.$i['name'])->implode(', '))
@@ -96,7 +97,8 @@ class ShopOrderResource extends Resource
                         ? \App\Filament\Resources\Tours\TourResource::getUrl('edit', ['record' => $tourId]) : null),
                 TextColumn::make('kind')->label('Fajta')->badge()
                     ->formatStateUsing(fn (?string $state) => ['tura' => 'Túra', 'shop' => 'Termék', 'vegyes' => 'Túra + termék'][$state] ?? $state)
-                    ->color(fn (?string $state) => ['tura' => 'primary', 'shop' => 'info', 'vegyes' => 'warning'][$state] ?? 'gray'),
+                    // Kék = túra (a történések színsávjával egyezően); a piros a figyelmeztetéseké.
+                    ->color(fn (?string $state) => ['tura' => 'info', 'shop' => 'gray', 'vegyes' => 'info'][$state] ?? 'gray'),
                 // A 0 Ft-os (utalvánnyal fizetett) rendelés teljesítettként látszik, lásd ShopOrder::displayStatus().
                 TextColumn::make('status')->label('Állapot')->badge()
                     ->state(fn (ShopOrder $record) => $record->displayStatus())
@@ -111,8 +113,21 @@ class ShopOrderResource extends Resource
                     // Csak a fizetett (feldolgozás alatt / teljesített) rendelések számítanak bevételnek.
                     ->summarize(Sum::make()->label('Fizetett összesen')->money('HUF', locale: 'hu', decimalPlaces: 0)
                         ->query(fn ($query) => $query->whereIn('status', config('hid.paid_statuses')))),
+                // Melyik kuponnal vagy utalvánnyal fizettek (a webshop kuponkódjai).
+                TextColumn::make('kuponok')->label('Kupon')
+                    ->state(fn (ShopOrder $record) => implode(', ', (array) $record->coupons) ?: null)
+                    ->placeholder('–')->toggleable(isToggledHiddenByDefault: $withBuyer),
                 TextColumn::make('invoice_number')->label('Számla')->placeholder('–')->toggleable(),
-            ])
+        ]));
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->recordClasses(fn (ShopOrder $record) => RowTone::order($record))
+            ->defaultSort('ordered_at', 'desc')
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('person'))
+            ->columns(static::tableColumns())
             ->filters([
                 SelectFilter::make('source_site')->label('Oldal')
                     ->options(fn () => array_combine(array_keys(config('hid.sites')), array_keys(config('hid.sites')))),

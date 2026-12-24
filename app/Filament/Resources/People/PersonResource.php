@@ -9,6 +9,7 @@ use App\Filament\Resources\People\Pages\EditPerson;
 use App\Filament\Resources\People\Pages\ListPeople;
 use App\Filament\Resources\People\RelationManagers\EntitlementsRelationManager;
 use App\Filament\Resources\People\RelationManagers\RegistrationsRelationManager;
+use App\Filament\Resources\People\RelationManagers\ShopOrdersRelationManager;
 use App\Models\Person;
 use App\Support\Money;
 use BackedEnum;
@@ -204,6 +205,7 @@ class PersonResource extends Resource
     {
         return [
             'jelentkezesek' => RegistrationsRelationManager::class,
+            'rendelesek' => ShopOrdersRelationManager::class,
             'berletek' => EntitlementsRelationManager::class,
             'elozmenyek' => ActivitiesRelationManager::class,
         ];

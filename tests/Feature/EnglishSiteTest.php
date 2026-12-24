@@ -543,6 +543,36 @@ class EnglishSiteTest extends TestCase
         $this->assertNull(SyncService::forSite(self::EN)->fetchProduct(9001));
     }
 
+    public function test_scheduled_commands_translate_the_queue_and_push_stock(): void
+    {
+        // Üresen is hiba nélkül futnak (percenként indulnak).
+        $this->artisan('hid:forditas')->assertSuccessful();
+        $this->artisan('hid:keszlet')->assertSuccessful();
+        $this->assertCount(0, Http::recorded());
+
+        // A sorban álló kérést a percenkénti futás fordítja le és tölti fel.
+        (new TourPublisher)->request(self::HU, 501, false, 'Marianna');
+        $this->artisan('hid:forditas')->expectsOutputToContain('Kész: #501')->assertSuccessful();
+        $publication = TourPublication::sole();
+        $this->assertSame(TourPublication::KESZ, $publication->status);
+
+        // Fordítás közben megszakadt futás (15 perce „dolgozik”) újra sorra kerül.
+        $publication->forceFill(['status' => TourPublication::DOLGOZIK, 'started_at' => now()->subMinutes(20), 'remote_product_id' => null])->save();
+        $this->artisan('hid:forditas')->assertSuccessful();
+        $this->assertSame(TourPublication::KESZ, $publication->fresh()->status);
+        $this->assertSame(9001, (int) $publication->fresh()->remote_product_id);
+
+        // A készletküldés a bekapcsolt oldalakra megy; a régen lejárt zárolások törlődnek.
+        Tour::sole()->forceFill(['capacity_max' => 6])->save();
+        SeatHold::create(['tour_id' => Tour::sole()->id, 'site' => self::HU, 'token' => 'regi', 'seats' => 1, 'expires_at' => now()->subDays(2)]);
+        config(['hid.sites' => array_replace_recursive(config('hid.sites'), [self::HU => ['push_stock' => true], self::EN => ['push_stock' => true]])]);
+        $this->artisan('hid:keszlet')->expectsOutputToContain('felfedezok.hu: 1 elküldve')->assertSuccessful();
+        $this->assertSame(0, SeatHold::count());
+        $this->assertSame(6, $this->sent('en.test/wp-json/felfedezok-hid/v1/stock')->sole()['items'][0]['stock']);
+        $this->artisan('hid:keszlet --mind')->assertSuccessful();
+        $this->assertCount(4, $this->sent('/stock'));
+    }
+
     /* ---------- Az angol oldal rendelései ---------- */
 
     public function test_english_order_books_the_same_tour_in_euro(): void

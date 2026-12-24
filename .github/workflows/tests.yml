@@ -49,3 +49,19 @@ jobs:
 
       - name: Execute tests
         run: php artisan test
+
+      # Az éles adatbázis MySQL/MariaDB: a migrációk (indexcserék) és a tesztek azon is lefutnak.
+      - name: Execute tests on MySQL
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: kikoto_teszt
+          DB_USERNAME: root
+          DB_PASSWORD: root
+        run: |
+          sudo systemctl start mysql
+          mysql -uroot -proot -e "CREATE DATABASE kikoto_teszt CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+          php artisan migrate --force
+          php artisan migrate:status | tail -n 4
+          php artisan test

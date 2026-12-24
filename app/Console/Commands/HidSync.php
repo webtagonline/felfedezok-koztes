@@ -33,12 +33,12 @@ class HidSync extends Command
 
         foreach ($sites as $site) {
             try {
-                // Az elakadt értesítések újrapróbálása.
-                $events->process($site);
-
                 $results = SyncService::forSite($site)
                     ->onProgress(fn ($resource, $count) => $this->output->isVerbose() ? $this->line("  {$resource}: {$count}…") : null)
                     ->run($resources, (bool) $this->option('full'));
+
+                // A szinkron után megmaradt (elakadt) értesítések újrapróbálása.
+                $events->process($site);
 
                 foreach ($results as $resource => $stats) {
                     $failed = $failed || isset($stats['error']);

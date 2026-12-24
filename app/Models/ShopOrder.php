@@ -15,14 +15,16 @@ class ShopOrder extends Model
 
     protected $fillable = [
         'source_site', 'woo_order_id', 'number', 'person_id', 'status', 'kind', 'currency', 'total', 'shop_total', 'total_refunded',
-        'payment_method', 'ordered_at', 'paid_at', 'items', 'coupons', 'invoice_number',
+        'refunds', 'payment_method', 'ordered_at', 'paid_at', 'items', 'coupons', 'invoice_number',
     ];
 
     protected function casts(): array
     {
         return [
             'total' => 'decimal:2',
+            'shop_total' => 'decimal:2',
             'total_refunded' => 'decimal:2',
+            'refunds' => 'array',
             'ordered_at' => 'datetime',
             'paid_at' => 'datetime',
             'items' => 'array',

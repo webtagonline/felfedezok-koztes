@@ -3,7 +3,9 @@
 namespace App\Services\Hid;
 
 use App\Support\HidSites;
+use App\Models\HidEvent;
 use App\Models\HidSyncState;
+use App\Models\ShopOrder;
 use App\Models\Participant;
 use App\Support\Activity;
 use App\Models\Payment;
@@ -72,6 +74,7 @@ class SyncService
             }
 
             $state = HidSyncState::for($site, $resource);
+            $started = now();
 
             try {
                 $results[$resource] = match ($resource) {
@@ -82,6 +85,11 @@ class SyncService
                     'customers' => $this->syncCustomers(),
                 };
                 $state->fill(['last_synced_at' => now(), 'last_result' => $results[$resource], 'last_error' => null])->save();
+                $this->settleEvents($resource, $started);
+                if ($resource === 'orders' && ! $full) {
+                    // A pótlás hibája nem számít szinkronhibának (a következő körben újra megpróbálja).
+                    rescue(fn () => $this->backfillRefunds());
+                }
             } catch (Throwable $e) {
                 $state->fill(['last_error' => mb_substr($e->getMessage(), 0, 2000)])->save();
                 $results[$resource] = ['error' => $e->getMessage()];
@@ -97,6 +105,42 @@ class SyncService
         }
 
         return $results;
+    }
+
+    /**
+     * A sikeres lekérés minden addigi változást áthozott (a módosítás ideje szerint kérdez), ezért a kezdete előtt
+     * beérkezett, még várakozó termék- és rendelésértesítések elintézettek. Így a hosszabb leállás alatt felgyűlt sor
+     * egyetlen szinkronnal kiürül, és nem tartja fel a friss értesítéseket.
+     */
+    private function settleEvents(string $resource, Carbon $started): void
+    {
+        $event = ['products' => 'product', 'orders' => 'order'][$resource] ?? null;
+        if ($event === null) {
+            return;
+        }
+
+        HidEvent::where('source_site', $this->client->site)
+            ->where('event', $event)
+            ->whereIn('status', ['pending', 'failed'])
+            ->where('created_at', '<', $started)
+            ->update(['status' => 'done', 'processed_at' => now(), 'error' => null]);
+    }
+
+    /**
+     * A visszatérítések napjának pótlása a korábban átvett rendeléseknél (a főoldal bevétele ezzel egyezik a WooCommerce-szel).
+     * Körönként legfeljebb 100 rendelés; ami a webshopban már nincs meg, az üres listát kap, és többet nem kérdezünk rá.
+     */
+    private function backfillRefunds(): void
+    {
+        $missing = fn () => ShopOrder::where('source_site', $this->client->site)->where('total_refunded', '>', 0)->whereNull('refunds');
+
+        $ids = $missing()->orderByDesc('woo_order_id')->limit(100)->pluck('woo_order_id')->map(fn ($id) => (int) $id)->all();
+        if ($ids === []) {
+            return;
+        }
+
+        Activity::muted(fn () => $this->fetchOrders($ids));
+        $missing()->whereIn('woo_order_id', $ids)->update(['refunds' => '[]']);
     }
 
     /* ---------- Erőforrások ---------- */

@@ -11,7 +11,11 @@
                 {{ $backlog['pending'] }} webshop-értesítés vár feldolgozásra
                 (a legrégebbi {{ \App\Filament\Pages\Tortenesek::ago($backlog['oldest'] ? \Illuminate\Support\Carbon::parse($backlog['oldest']) : null) }} jött).
             </p>
-            <p class="fz-muted" style="margin:4px 0 0; font-size:14px;">A feldolgozást a szerver percenkénti cronja végzi; ha nincs beállítva, a friss rendelések nem jelennek meg.</p>
+            @if ($backlog['syncing'])
+                <p class="fz-muted" style="margin:4px 0 0; font-size:14px;">A szinkron rendben fut, a friss rendelések negyedóránként megjelennek. A várakozó értesítések a következő szinkronokkal maguktól elfogynak.</p>
+            @else
+                <p class="fz-muted" style="margin:4px 0 0; font-size:14px;">A szinkron több mint 40 perce nem futott: a szerver percenkénti cronja valószínűleg nincs beállítva, ezért a friss rendelések nem jelennek meg.</p>
+            @endif
         </section>
     @endif
 

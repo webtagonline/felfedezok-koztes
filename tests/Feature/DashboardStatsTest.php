@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Enums\UserRole;
 use App\Filament\Widgets\RevenueOverviewWidget;
+use App\Models\ActivityLog;
 use App\Models\HidEvent;
 use App\Models\ShopOrder;
 use App\Models\Tour;
 use App\Models\User;
 use App\Services\Hid\EventProcessor;
+use App\Services\Hid\OrderImporter;
+use App\Services\Hid\SyncService;
 use App\Support\Money;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -73,6 +76,107 @@ class DashboardStatsTest extends TestCase
         $this->assertSame([Money::huf(340000), 'tavaly ugyanekkor: '.Money::huf(110000).' (+209%)'], $stats['Idei bevétel']);
         $this->assertSame([Money::huf(15000), 'tavaly ugyanekkor: nem volt'], $stats['Ehavi értékesítés a boltban (explorersshop.hu)']);
         $this->assertSame('0 hely', $stats['Ehavi eladott túrahelyek'][0]);
+    }
+
+    /** Egy webshop-rendelés, ahogy a bővítmény adja (nem túratermék). */
+    private function payload(int $id, float $total, array $overrides = []): array
+    {
+        return array_merge([
+            'id' => $id, 'number' => (string) $id, 'status' => 'completed', 'currency' => 'HUF',
+            'total' => $total, 'total_refunded' => 0,
+            'payment_method' => 'barion', 'payment_method_title' => 'Bankkártyás fizetés',
+            'customer_id' => 0, 'customer_note' => '',
+            'date_created' => '2026-12-05T08:00:00+00:00', 'date_paid' => '2026-12-05T08:01:00+00:00',
+            'billing' => ['first_name' => 'Anna', 'last_name' => 'Kis', 'email' => 'anna@example.test', 'phone' => ''],
+            'coupons' => [],
+            'items' => [['id' => $id * 10, 'product_id' => 777, 'variation_id' => 0, 'name' => 'Szárazzsák', 'quantity' => 2,
+                'subtotal' => $total, 'total' => $total, 'total_tax' => 0, 'attributes' => []]],
+            'refunds' => [],
+            'invoice_meta' => [],
+        ], $overrides);
+    }
+
+    public function test_refund_lowers_revenue_on_the_day_of_the_refund(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-24 11:00:00'));
+
+        // Októberben fizetett rendelés, decemberben visszatérítve: a WooCommerce a decemberi bevételből vonja le.
+        $this->order('refunded', 47000, '2026-10-10 10:00:00', null, ['total_refunded' => 47000,
+            'refunds' => [['id' => 23187, 'amount' => 47000, 'date' => '2026-12-14 15:28:23']]]);
+        $this->order('completed', 100000, '2026-12-10 10:00:00');
+        // Tavaly fizetett rendelés idei visszatérítése az idei bevételt csökkenti.
+        $this->order('refunded', 29500, '2025-12-25 10:00:00', null, ['total_refunded' => 29500,
+            'refunds' => [['id' => 20656, 'amount' => 29500, 'date' => '2026-02-13 09:00:00']]]);
+        // Régebben átvett rendelés, a visszatérítés napja még nem ismert: a rendelés napjára számít.
+        $this->order('completed', 20000, '2026-12-05 10:00:00', null, ['total_refunded' => 5000]);
+        $this->order('completed', 8000, '2026-11-05 10:00:00', null, ['total_refunded' => 3000, 'refunds' => []]);
+
+        $stats = $this->stats();
+
+        $this->assertSame(Money::huf(0), $stats['Eheti bevétel'][0]);
+        $this->assertSame(Money::huf(100000 - 47000 + 15000), $stats['Ehavi bevétel'][0]);
+        $this->assertSame(Money::huf(47000 + 100000 - 47000 - 29500 + 15000 + 5000), $stats['Idei bevétel'][0]);
+    }
+
+    public function test_reimporting_an_unchanged_order_changes_nothing(): void
+    {
+        $importer = new OrderImporter;
+        $order = $this->payload(23210, 94000, ['refunds' => [['id' => 23300, 'amount' => 4000, 'reason' => 'kedvezmény', 'date' => '2026-12-20T09:00:00+00:00']], 'total_refunded' => 4000]);
+
+        $importer->import($order, 'felfedezok.hu');
+        $first = ShopOrder::sole();
+        $this->assertEquals([['id' => 23300, 'amount' => 4000, 'date' => '2026-12-20 10:00:00']], $first->refunds);
+        $logged = ActivityLog::count();
+
+        // A negyedórás szinkron az utolsó rendelést újra megkapja: ettől nem lehet „módosítva” a naplóban.
+        $this->travel(15)->minutes();
+        $importer->import($order, 'felfedezok.hu');
+        $this->assertSame($logged, ActivityLog::count());
+        $this->assertEquals($first->updated_at, ShopOrder::sole()->updated_at);
+
+        // Valódi változás (új visszatérítés) viszont bekerül.
+        $order['refunds'][] = ['id' => 23301, 'amount' => 1000, 'reason' => '', 'date' => '2026-12-21T09:00:00+00:00'];
+        $order['total_refunded'] = 5000;
+        $importer->import($order, 'felfedezok.hu');
+        $this->assertCount(2, ShopOrder::sole()->refunds);
+    }
+
+    public function test_sync_settles_old_notifications_and_fills_in_refund_dates(): void
+    {
+        config(['hid.sites' => array_replace_recursive(config('hid.sites'), ['felfedezok.hu' => ['url' => 'https://hu.test', 'secret' => 'titok-hu']])]);
+        $refunded = $this->payload(22653, 47000, ['status' => 'refunded', 'total_refunded' => 47000,
+            'date_created' => '2026-10-10T07:50:00+00:00', 'date_paid' => '2026-10-10T08:00:00+00:00',
+            'refunds' => [['id' => 23187, 'amount' => 47000, 'reason' => '', 'date' => '2026-12-14T14:28:23+00:00']]]);
+        Http::preventStrayRequests();
+        Http::fake(['hu.test/*' => fn (Request $request) => Http::response([
+            'data' => str_contains($request->url(), '/orders') && str_contains($request->url(), 'ids=') ? [$refunded] : [],
+            'page' => 1, 'total_pages' => 1,
+        ])]);
+
+        // Leállás alatt felgyűlt értesítések, és egy, amelyik a szinkron indulása után érkezik.
+        foreach ([['product', 501, -60], ['product', 502, -50], ['order', 9001, -40], ['subscriber', 77, -30], ['order', 9002, 5]] as [$event, $id, $minutes]) {
+            HidEvent::create(['source_site' => 'felfedezok.hu', 'event' => $event, 'object_id' => $id, 'status' => 'pending', 'occurred_at' => now()])
+                ->forceFill(['created_at' => now()->addMinutes($minutes)])->save();
+        }
+        // Korábban átvett, visszatérített rendelések: a visszatérítés napja még hiányzik.
+        $old = $this->order('refunded', 47000, '2026-10-10 09:00:00', null, ['woo_order_id' => 22653, 'number' => '22653', 'kind' => 'shop', 'total_refunded' => 47000]);
+        $gone = $this->order('completed', 9000, '2026-09-01 10:00:00', null, ['woo_order_id' => 21000, 'number' => '21000', 'total_refunded' => 3000]);
+
+        foreach (SyncService::forSite('felfedezok.hu')->run() as $resource => $result) {
+            $this->assertArrayNotHasKey('error', $result, $resource);
+        }
+
+        // A sikeres szinkron előtti termék- és rendelésértesítések elintézettek; a többi és a később érkezett marad.
+        $this->assertEquals(
+            [['order', 9002], ['subscriber', 77]],
+            HidEvent::where('status', 'pending')->orderBy('event')->get()->map(fn (HidEvent $e) => [$e->event, (int) $e->object_id])->all(),
+        );
+
+        // A visszatérítés napja megjött; ami a webshopban már nincs meg, arra többet nem kérdez rá.
+        $this->assertEquals([['id' => 23187, 'amount' => 47000, 'date' => '2026-12-14 15:28:23']], $old->fresh()->refunds);
+        $this->assertSame([], $gone->fresh()->refunds);
+        SyncService::forSite('felfedezok.hu')->run();
+        $this->assertCount(1, Http::recorded(fn (Request $request) => str_contains($request->url(), 'ids=')));
     }
 
     public function test_zero_total_order_is_shown_as_completed(): void

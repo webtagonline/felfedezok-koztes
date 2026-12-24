@@ -211,9 +211,8 @@ class OrderImporter
                 default => 'vegyes',
             };
 
-            ShopOrder::updateOrCreate(
-                ['source_site' => $site, 'woo_order_id' => (int) $order['id']],
-                [
+            $shopOrder = ShopOrder::firstOrNew(['source_site' => $site, 'woo_order_id' => (int) $order['id']]);
+            $shopOrder->fill($this->withoutJsonNoise($shopOrder, [
                     'number' => $order['number'] ?? null,
                     'person_id' => $person?->id,
                     'status' => $status,
@@ -222,6 +221,12 @@ class OrderImporter
                     'total' => (float) ($order['total'] ?? 0),
                     'shop_total' => $toursSite || $mirrorSite ? $shopTotal : (float) ($order['total'] ?? 0),
                     'total_refunded' => (float) ($order['total_refunded'] ?? 0),
+                    // Visszatérítések egyenként: a bevétel a visszatérítés napján csökken (mint a WooCommerce-statisztikában).
+                    'refunds' => array_values(array_map(fn ($refund) => [
+                        'id' => (int) ($refund['id'] ?? 0),
+                        'amount' => round(abs((float) ($refund['amount'] ?? 0)), 2),
+                        'date' => $this->date($refund['date'] ?? null)?->toDateTimeString(),
+                    ], $order['refunds'] ?? [])),
                     'payment_method' => $order['payment_method_title'] ?? $order['payment_method'] ?? null,
                     'ordered_at' => $this->date($order['date_created'] ?? null),
                     'paid_at' => $this->date($order['date_paid'] ?? null),
@@ -232,8 +237,7 @@ class OrderImporter
                     ], $order['items'] ?? []),
                     'coupons' => $order['coupons'] ?? [],
                     'invoice_number' => $this->invoiceNumber($order),
-                ],
-            );
+            ], ['items', 'coupons', 'refunds']))->save();
             if ($kind !== 'tura') {
                 $stats['shop']++;
             }
@@ -459,6 +463,43 @@ class OrderImporter
         }
 
         return null;
+    }
+
+    /**
+     * A JSON-mezők változatlan tartalma ne számítson módosításnak. Az adatbázis a mentett JSON-t átrendezheti
+     * (kulcssorrend, 94000 ↔ 94000.0), ettől minden újraolvasás „módosítás” lenne a naplóban: ilyenkor a meglévő érték marad.
+     */
+    private function withoutJsonNoise(ShopOrder $existing, array $attributes, array $jsonKeys): array
+    {
+        if (! $existing->exists) {
+            return $attributes;
+        }
+
+        foreach ($jsonKeys as $key) {
+            if ($existing->{$key} !== null && $this->canonical($existing->{$key}) === $this->canonical($attributes[$key] ?? null)) {
+                $attributes[$key] = $existing->{$key};
+            }
+        }
+
+        return $attributes;
+    }
+
+    private function canonical(mixed $value): string
+    {
+        $normalize = function (mixed $item) use (&$normalize): mixed {
+            if (is_array($item)) {
+                $item = array_map($normalize, $item);
+                if (! array_is_list($item)) {
+                    ksort($item);
+                }
+
+                return $item;
+            }
+
+            return is_int($item) || is_float($item) ? (float) $item : $item;
+        };
+
+        return (string) json_encode($normalize($value ?? []));
     }
 
     private function date(?string $value): ?Carbon

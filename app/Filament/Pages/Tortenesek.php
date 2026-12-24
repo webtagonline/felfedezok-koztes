@@ -6,6 +6,7 @@ use App\Filament\Resources\People\PersonResource;
 use App\Filament\Resources\Registrations\RegistrationResource;
 use App\Filament\Resources\Tours\TourResource;
 use App\Models\HidEvent;
+use App\Models\HidSyncState;
 use App\Models\NewsletterList;
 use App\Models\NewsletterSubscriber;
 use App\Models\Participant;
@@ -62,9 +63,13 @@ class Tortenesek extends Page
     /** A webshopból várakozó (még fel nem dolgozott) értesítések: ha sok, a cron nem fut. */
     public function backlog(): array
     {
+        $lastSync = HidSyncState::max('last_synced_at');
+
         return [
             'pending' => HidEvent::where('status', 'pending')->count(),
             'oldest' => HidEvent::where('status', 'pending')->min('created_at'),
+            // Ha az utolsó szinkron friss, a cron fut: a sor csak feldolgozásra vár, a rendelések közben is megjönnek.
+            'syncing' => $lastSync !== null && Carbon::parse($lastSync)->gt(now()->subMinutes(40)),
         ];
     }
 

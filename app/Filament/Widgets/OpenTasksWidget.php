@@ -12,7 +12,7 @@ use Filament\Widgets\TableWidget;
 /** Irányítópult: a következő hét nyitott és a lejárt teendői. */
 class OpenTasksWidget extends TableWidget
 {
-    protected static ?int $sort = 2;
+    protected static ?int $sort = 3;
 
     protected int|string|array $columnSpan = 'full';
 

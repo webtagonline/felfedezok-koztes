@@ -27,6 +27,7 @@ class FZHID_Rest
             '/products'                 => static function ($r) { return FZHID_Exporter::products($r->get_query_params()); },
             '/products/(?P<id>\d+)/full' => static function ($r) { return FZHID_Exporter::product_full($r['id']); },
             '/orders'                   => static function ($r) { return FZHID_Exporter::orders($r->get_query_params()); },
+            '/coupon-orders'            => static function () { return FZHID_Exporter::coupon_orders(); },
             '/participants'             => static function ($r) { return FZHID_Exporter::participants($r->get_query_params()); },
             '/customers'                => static function ($r) { return FZHID_Exporter::customers($r->get_query_params()); },
             '/mailster/lists'           => static function () { return FZHID_Exporter::mailster_lists(); },

@@ -61,7 +61,8 @@ A köztes rendszer oldalán: `.env` → `HID_EXPLORERSKAYAKING_SECRET`, `OPENAI_
 |---|---|
 | `/status` | bővítmény- és WooCommerce-verzió, van-e Mailster és `rendeles` tábla |
 | `/products` | termékek változatokkal, kategóriákkal (`modified_after`, `ids`, lapozás) |
-| `/orders` | rendelések tételekkel, fizetési változattal, visszatérítésekkel, Billingo-adatokkal |
+| `/orders` | rendelések tételekkel, fizetési változattal, visszatérítésekkel, Billingo-adatokkal; 1.2.0-tól a rendelésből generált kuponokkal (Smart Coupons: ajándékutalvány, bérletalkalom) és a felhasznált kuponok állapotával |
+| `/coupon-orders` | azoknak a rendeléseknek az azonosítói, amelyekből kupon keletkezett (a korábbi utalványok egyszeri átvételéhez; 1.2.0-tól) |
 | `/participants` | a `rendeles` tábla sorai (`after_id`, `ids`, `order_ids`) |
 | `/customers` | WordPress-vásárlók |
 | `/mailster/lists`, `/mailster/subscribers`, `/mailster/campaigns` | Mailster-adatok, kampánystatisztika |

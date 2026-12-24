@@ -4,6 +4,7 @@ namespace App\Services\Hid;
 
 use App\Support\HidSites;
 use App\Enums\Currency;
+use App\Enums\EntitlementStatus;
 use App\Enums\PaymentGateway;
 use App\Enums\PaymentType;
 use App\Enums\RegistrationStatus;
@@ -11,6 +12,7 @@ use App\Enums\TourType;
 use App\Enums\TourStatus;
 use App\Models\ExchangeRate;
 use App\Models\Pass;
+use App\Models\PassEntitlement;
 use App\Models\Payment;
 use App\Models\Registration;
 use App\Models\ShopOrder;
@@ -23,6 +25,8 @@ use Illuminate\Support\Facades\DB;
  * WooCommerce-rendelés beolvasása.
  *  - Túratétel → jelentkezés (ügyfél + túra) és befizetés (rendelési tételenként egy), visszatérítés negatív befizetésként.
  *  - Bérlet → bérlet az ügyfélnél; minden más (felszerelés, explorersshop.hu) → SHOP-rendelés.
+ *  - A rendelésből generált kuponok (ajándékutalvány, bérletalkalom) → a vevő „Bérletek és utalványok” füle;
+ *    ha egy rendelésben ilyet váltanak be, az ott beváltottként jelenik meg.
  * Többször lefuttatva is ugyanazt az eredményt adja (a WooCommerce-azonosítók alapján frissít).
  */
 class OrderImporter
@@ -40,7 +44,7 @@ class OrderImporter
     /** @return array{registrations: int, payments: int, shop: int, passes: int, skipped: int} */
     public function import(array $order, string $site): array
     {
-        $stats = ['registrations' => 0, 'payments' => 0, 'shop' => 0, 'passes' => 0, 'skipped' => 0];
+        $stats = ['registrations' => 0, 'payments' => 0, 'shop' => 0, 'passes' => 0, 'vouchers' => 0, 'skipped' => 0];
         $toursSite = (bool) HidSites::value($site, 'tours');
         // Társoldal (angol oldal): a termékei a magyar túrák megjelenései, a rendelései ugyanabba a túrába kerülnek.
         $mirrorSite = (bool) HidSites::value($site, 'mirror');
@@ -57,6 +61,7 @@ class OrderImporter
             $shopItems = [];
             $tourItemIds = [];
             $touched = [];
+            $passes = [];
 
             foreach ($order['items'] ?? [] as $item) {
                 $tour = match (true) {
@@ -71,7 +76,7 @@ class OrderImporter
                 if (! $tour) {
                     $productType = $toursSite ? $this->guessType($item) : null;
                     if ($productType === 'berlet' && $person && $isPaid) {
-                        $this->pass($order, $item, $person->id);
+                        $passes[] = $this->pass($order, $item, $person->id);
                         $stats['passes']++;
                     } else {
                         $shopItems[] = $item;
@@ -241,6 +246,13 @@ class OrderImporter
             if ($kind !== 'tura') {
                 $stats['shop']++;
             }
+
+            // A rendelésből generált kuponok (ajándékutalvány, bérletalkalom) a vevőnél jelennek meg…
+            if ($person) {
+                $stats['vouchers'] += $this->vouchers($order, $site, $person->id, $rate, $passes);
+            }
+            // …és amit ebben a rendelésben váltottak be, az beváltottként.
+            $this->redeem($order, $site, $isPaid || $isAwaiting, reset($touched) ?: null);
         });
 
         return $stats;
@@ -430,17 +442,159 @@ class OrderImporter
         };
     }
 
-    private function pass(array $order, array $item, int $personId): void
+    private function pass(array $order, array $item, int $personId): Pass
     {
         preg_match(config('hid.pass_sessions_pattern'), (string) $item['name'], $m);
 
-        Pass::updateOrCreate(
+        return Pass::updateOrCreate(
             ['woo_order_id' => (int) $order['id'], 'person_id' => $personId, 'name' => $item['name']],
             [
                 'total_sessions' => (int) ($m[1] ?? 0) * max(1, (int) $item['quantity']),
                 'purchased_at' => $this->date($order['date_paid'] ?? null) ?? $this->date($order['date_created'] ?? null),
             ],
         );
+    }
+
+    /**
+     * A rendelésből keletkezett kuponok (a webshopban a Smart Coupons generálja: ajándékutalvány, bérletalkalom)
+     * kuponkódonként egy sorral a vevő „Bérletek és utalványok” fülére kerülnek. Az érték a vásárláskori összeg,
+     * a lejárat és a beváltottság a webshopbeli kuponé. Újraolvasva ugyanazt a sort frissíti (a kód egyedi).
+     *
+     * @param  list<Pass>  $passes  az ebben a rendelésben vett bérletek
+     */
+    private function vouchers(array $order, string $site, int $personId, ?float $rate, array $passes): int
+    {
+        $coupons = array_values(array_filter(
+            (array) ($order['generated_coupons'] ?? []),
+            fn ($coupon) => is_array($coupon) && $this->code($coupon['code'] ?? '') !== '',
+        ));
+        if ($coupons === []) {
+            return 0;
+        }
+
+        // Mi a neve: ha a rendelésben egyetlen bérlet van (és utalvány nincs), a bérlet alkalmai; különben az utalványtétel neve.
+        $voucherItems = array_values(array_filter((array) ($order['items'] ?? []), fn ($item) => $this->guessType($item) === 'utalvany'));
+        $pass = count($passes) === 1 && $voucherItems === [] ? $passes[0] : null;
+        $label = match (true) {
+            $pass !== null => null,
+            count($voucherItems) === 1 => mb_substr((string) $voucherItems[0]['name'], 0, 250),
+            $voucherItems !== [] => 'Ajándékutalvány',
+            default => 'Kupon',
+        };
+        $buyerEmail = mb_strtolower(trim((string) ($order['billing']['email'] ?? '')));
+
+        foreach ($coupons as $coupon) {
+            $code = $this->code($coupon['code']);
+            $entitlement = PassEntitlement::firstOrNew(['coupon_code' => $code]);
+            $recipient = mb_strtolower(trim((string) ($coupon['email'] ?? '')));
+            $amount = (float) ($coupon['amount'] ?? 0);
+
+            $entitlement->fill([
+                // Ha az iroda közben másik vendéghez tette át (pl. a megajándékozotthoz), ott marad.
+                'person_id' => $entitlement->exists ? $entitlement->person_id : $personId,
+                'pass_id' => $entitlement->pass_id ?? $pass?->id,
+                'label' => $entitlement->label ?: $label,
+                'source_site' => $site,
+                'woo_order_id' => (int) $order['id'],
+                'recipient_email' => $recipient !== '' && $recipient !== $buyerEmail ? mb_substr($recipient, 0, 250) : null,
+                'value_huf' => $amount > 0 ? (int) round($amount * ($rate ?? 1)) : $entitlement->value_huf,
+                'expires_at' => $this->date($coupon['date_expires'] ?? null)?->toDateString() ?? $entitlement->expires_at,
+            ]);
+
+            $exists = ($coupon['exists'] ?? true) !== false;
+            if (($this->usedUp($coupon) || ! $exists) && ! $entitlement->used_order_id) {
+                $usedIn = $this->redeemingOrder($site, $code, (int) $order['id']);
+                if ($usedIn) {
+                    $entitlement->fill([
+                        'status' => EntitlementStatus::Felhasznalt,
+                        'used_order_id' => $usedIn->woo_order_id,
+                        'used_at' => $usedIn->ordered_at,
+                        'used_registration_id' => Payment::where('source_site', $site)->where('woo_order_id', $usedIn->woo_order_id)
+                            ->whereNotNull('registration_id')->value('registration_id'),
+                    ]);
+                } elseif ($exists) {
+                    $entitlement->status = EntitlementStatus::Felhasznalt;
+                } elseif (! $entitlement->exists || $entitlement->status === EntitlementStatus::Szabad) {
+                    // A kupon már nincs meg a webshopban, és beváltó rendelés sem ismert: nem váltható be.
+                    $entitlement->status = EntitlementStatus::Lejart;
+                }
+            }
+
+            $entitlement->save();
+        }
+
+        return count($coupons);
+    }
+
+    /**
+     * Beváltás: a rendelésben használt kuponok közül azok, amelyek a webshopból jöttek (utalvány, bérletalkalom),
+     * beváltottá válnak ezzel a rendeléssel. Lemondott vagy sikertelen rendelésnél újra beválthatók lesznek.
+     */
+    private function redeem(array $order, string $site, bool $live, ?Registration $registration): void
+    {
+        $orderId = (int) $order['id'];
+        $codes = $live ? array_values(array_unique(array_filter(array_map(fn ($code) => $this->code($code), (array) ($order['coupons'] ?? []))))) : [];
+
+        PassEntitlement::where('source_site', $site)->where('used_order_id', $orderId)
+            ->when($codes !== [], fn ($query) => $query->whereNotIn('coupon_code', $codes))
+            ->get()
+            ->each(fn (PassEntitlement $entitlement) => $entitlement->update([
+                'status' => EntitlementStatus::Szabad, 'used_order_id' => null, 'used_at' => null, 'used_registration_id' => null,
+            ]));
+
+        if ($codes === []) {
+            return;
+        }
+
+        $states = [];
+        foreach ((array) ($order['used_coupons'] ?? []) as $state) {
+            if (is_array($state)) {
+                $states[$this->code($state['code'] ?? '')] = $state;
+            }
+        }
+
+        PassEntitlement::where('source_site', $site)->whereIn('coupon_code', $codes)->get()
+            ->each(function (PassEntitlement $entitlement) use ($order, $orderId, $registration, $states) {
+                // Többször használható kupon (pl. egyenleg), amelyen még maradt: nem számít beváltottnak.
+                $state = $states[$entitlement->coupon_code] ?? null;
+                if ($state && ($state['exists'] ?? true) !== false && ! $this->usedUp($state)) {
+                    return;
+                }
+
+                $entitlement->update([
+                    'status' => EntitlementStatus::Felhasznalt,
+                    'used_order_id' => $orderId,
+                    'used_at' => $this->date($order['date_created'] ?? null),
+                    'used_registration_id' => $registration?->id,
+                ]);
+            });
+    }
+
+    /** A webshop szerint elfogyott-e a kupon: elérte a használati korlátját, vagy az egyenlege nulla. */
+    private function usedUp(array $coupon): bool
+    {
+        $limit = (int) ($coupon['usage_limit'] ?? 0);
+
+        return ($limit > 0 && (int) ($coupon['usage_count'] ?? 0) >= $limit)
+            || (($coupon['discount_type'] ?? '') === 'smart_coupon' && isset($coupon['balance']) && (float) $coupon['balance'] <= 0);
+    }
+
+    /** A már átvett rendelések közül az, amelyik ezt a kupont használta (a lemondottak nem számítanak). */
+    private function redeemingOrder(string $site, string $code, int $exceptOrderId): ?ShopOrder
+    {
+        return ShopOrder::where('source_site', $site)
+            ->where('woo_order_id', '!=', $exceptOrderId)
+            // Előszűrés szövegként (a kis- és nagybetű nem számít); a pontos egyezést lejjebb a kódok összevetése adja.
+            ->whereRaw('LOWER(CAST(coupons AS CHAR)) LIKE ?', ['%'.$code.'%'])
+            ->whereNotIn('status', (array) config('hid.cancelled_statuses'))
+            ->orderByDesc('ordered_at')
+            ->get()
+            ->first(fn (ShopOrder $candidate) => in_array($code, array_map(fn ($used) => $this->code($used), (array) $candidate->coupons), true));
+    }
+
+    private function code(mixed $code): string
+    {
+        return mb_strtolower(trim((string) $code));
     }
 
     private function invoiceNumber(array $order): ?string

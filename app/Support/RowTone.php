@@ -2,12 +2,14 @@
 
 namespace App\Support;
 
+use App\Enums\EntitlementStatus;
 use App\Enums\HealthReview;
 use App\Enums\RegistrationStatus;
 use App\Enums\Signal;
 use App\Enums\TaskStatus;
 use App\Enums\TourStatus;
 use App\Models\Participant;
+use App\Models\PassEntitlement;
 use App\Models\Payment;
 use App\Models\Registration;
 use App\Models\ShopOrder;
@@ -124,6 +126,16 @@ class RowTone
         }
 
         return $participant->form_completed ? self::OK : self::WARN;
+    }
+
+    /** Bérletalkalom, utalvány: zöld = beváltható; halvány = beváltva; piros = lejárt. */
+    public static function entitlement(PassEntitlement $entitlement): string
+    {
+        return match ($entitlement->displayStatus()) {
+            EntitlementStatus::Szabad => self::OK,
+            EntitlementStatus::Felhasznalt => self::MUTED,
+            EntitlementStatus::Lejart => self::ALERT,
+        };
     }
 
     /**

@@ -1,5 +1,5 @@
 === Felfedezők híd ===
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 Requires PHP: 7.4
 
 Összekötő a webshop (felfedezok.hu, explorersshop.hu) és a Felfedezők köztes rendszer között.

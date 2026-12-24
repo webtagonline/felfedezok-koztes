@@ -169,7 +169,7 @@ class SyncService
 
     private function syncOrders(HidSyncState $state, bool $full): array
     {
-        $stats = ['seen' => 0, 'registrations' => 0, 'payments' => 0, 'shop' => 0, 'passes' => 0, 'skipped' => 0];
+        $stats = ['seen' => 0, 'registrations' => 0, 'payments' => 0, 'shop' => 0, 'passes' => 0, 'vouchers' => 0, 'skipped' => 0];
         $since = $full ? null : $this->since($state->cursor);
         $max = $state->cursor;
 
@@ -338,6 +338,19 @@ class SyncService
         }
 
         return $count;
+    }
+
+    /**
+     * A korábbi, kupont generáló rendelések (ajándékutalvány, bérlet) újraolvasása, hogy a régi utalványok is
+     * megjelenjenek a vevőknél. A listát a bővítmény 1.2.0-tól adja; régebbi bővítménynél null (nem történt semmi).
+     */
+    public function fetchCouponOrders(): ?int
+    {
+        if (version_compare((string) ($this->client->get('/status')['plugin'] ?? '0'), '1.2.0', '<')) {
+            return null;
+        }
+
+        return $this->fetchOrders(array_map('intval', (array) ($this->client->get('/coupon-orders')['ids'] ?? [])));
     }
 
     public function fetchParticipants(array $ids, string $param = 'ids'): int

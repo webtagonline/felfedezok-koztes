@@ -359,6 +359,9 @@ class FZHID_Exporter
                 'country'    => $order->get_billing_country(),
             ],
             'coupons'              => array_values($order->get_coupon_codes()),
+            // A rendelésben használt kuponok mostani állapota, és a rendelésből generált kuponok (Smart Coupons).
+            'used_coupons'         => array_values(array_filter(array_map([__CLASS__, 'coupon_state'], $order->get_coupon_codes()))),
+            'generated_coupons'    => self::generated_coupons($order),
             // Közös helykezelés: a pénztárban kapott zárolás azonosítója, vagy az, hogy ellenőrzés nélkül ment át.
             'hid_hold'             => (string) $order->get_meta('_fzhid_hold'),
             'hid_unchecked'        => (bool) $order->get_meta('_fzhid_unchecked'),
@@ -366,6 +369,109 @@ class FZHID_Exporter
             'refunds'              => $refunds,
             'invoice_meta'         => $invoice_meta,
         ];
+    }
+
+    /* ---------- Kuponok (Smart Coupons: ajándékutalvány, bérletalkalom) ---------- */
+
+    private static function coupon_code($code)
+    {
+        return function_exists('wc_format_coupon_code') ? (string) wc_format_coupon_code((string) $code) : strtolower(trim((string) $code));
+    }
+
+    /** A kupon mostani állapota a webshopban; ha már nincs meg (törölték), csak ennyit jelez. */
+    public static function coupon_state($code)
+    {
+        $code = self::coupon_code($code);
+        if ($code === '' || ! function_exists('wc_get_coupon_id_by_code')) {
+            return null;
+        }
+
+        $id = (int) wc_get_coupon_id_by_code($code);
+        if (! $id) {
+            return ['code' => $code, 'exists' => false];
+        }
+
+        $coupon = new WC_Coupon($id);
+
+        return [
+            'code'          => $code,
+            'exists'        => true,
+            'discount_type' => (string) $coupon->get_discount_type(),
+            'balance'       => (float) $coupon->get_amount(),
+            'usage_limit'   => (int) $coupon->get_usage_limit(),
+            'usage_count'   => (int) $coupon->get_usage_count(),
+            'date_expires'  => self::date($coupon->get_date_expires()),
+        ];
+    }
+
+    /** A megadott rendelésből generált kuponok azonosítói (a Smart Coupons a kuponon jelöli a rendelést). */
+    private static function generated_coupon_ids($order_id)
+    {
+        global $wpdb;
+
+        return array_map('intval', (array) $wpdb->get_col($wpdb->prepare(
+            "SELECT pm.post_id FROM {$wpdb->postmeta} pm JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+             WHERE pm.meta_key = 'generated_from_order_id' AND pm.meta_value = %s AND p.post_type = 'shop_coupon'",
+            (string) (int) $order_id
+        )));
+    }
+
+    /**
+     * A rendelésből a Smart Coupons által generált kuponok: a kód, a vásárláskori érték, a címzett és a kupon
+     * mostani állapota. A köztes rendszer ebből mutatja a vevőnél az utalványt, és hogy beváltották-e.
+     */
+    private static function generated_coupons(WC_Order $order)
+    {
+        $rows = [];
+
+        // A rendelésen tárolt lista: itt van meg a vásárláskori érték és a címzett.
+        $details = $order->get_meta('sc_coupon_receiver_details');
+        foreach (is_array($details) ? $details : [] as $detail) {
+            if (! is_array($detail) || empty($detail['code'])) {
+                continue;
+            }
+            $rows[self::coupon_code($detail['code'])] = [
+                'amount' => isset($detail['amount']) && is_numeric($detail['amount']) ? (float) $detail['amount'] : null,
+                'email'  => isset($detail['email']) ? (string) $detail['email'] : '',
+            ];
+        }
+
+        // Ami a listából hiányzik, de a kuponon ez a rendelés áll.
+        foreach (self::generated_coupon_ids($order->get_id()) as $coupon_id) {
+            $code = self::coupon_code(function_exists('wc_get_coupon_code_by_id') ? wc_get_coupon_code_by_id($coupon_id) : get_the_title($coupon_id));
+            if ($code !== '' && ! isset($rows[$code])) {
+                $rows[$code] = ['amount' => null, 'email' => ''];
+            }
+        }
+
+        $coupons = [];
+        foreach ($rows as $code => $row) {
+            $state = self::coupon_state($code);
+            if (! $state) {
+                continue;
+            }
+            if ($row['amount'] === null) {
+                $row['amount'] = isset($state['balance']) ? $state['balance'] : 0.0;
+            }
+            $coupons[] = $state + ['amount' => (float) $row['amount'], 'email' => $row['email']];
+        }
+
+        return $coupons;
+    }
+
+    /** Azok a rendelések, amelyekből kupon keletkezett (a korábbi utalványok egyszeri átvételéhez). */
+    public static function coupon_orders()
+    {
+        global $wpdb;
+
+        $ids = (array) $wpdb->get_col(
+            "SELECT DISTINCT pm.meta_value FROM {$wpdb->postmeta} pm JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+             WHERE pm.meta_key = 'generated_from_order_id' AND p.post_type = 'shop_coupon'"
+        );
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        sort($ids);
+
+        return ['ids' => $ids, 'total' => count($ids)];
     }
 
     /* ---------- Résztvevői adatlapok (rendeles tábla) ---------- */

@@ -5,7 +5,7 @@ namespace App\Enums;
 use Filament\Support\Contracts\HasColor;
 use Filament\Support\Contracts\HasLabel;
 
-/** Alkalom állapota */
+/** Alkalom, utalvány állapota */
 enum EntitlementStatus: string implements HasLabel, HasColor
 {
     case Szabad = 'szabad';
@@ -15,8 +15,8 @@ enum EntitlementStatus: string implements HasLabel, HasColor
     public function getLabel(): string
     {
         return match ($this) {
-            self::Szabad => 'Szabad',
-            self::Felhasznalt => 'Felhasznált',
+            self::Szabad => 'Beváltható',
+            self::Felhasznalt => 'Beváltva',
             self::Lejart => 'Lejárt',
         };
     }

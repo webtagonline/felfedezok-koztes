@@ -36,6 +36,8 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Model;
 
 class TourResource extends Resource
 {
@@ -54,6 +56,31 @@ class TourResource extends Resource
     protected static ?string $navigationLabel = 'Túrák';
 
     protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?bool $shouldSplitGlobalSearchTerms = true;
+
+    protected static int $globalSearchResultsLimit = 20;
+
+    /** A felső kereső a túra nevére és kódjára keres, a lezajlott túrák között is; a legfrissebb elöl. */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'code'];
+    }
+
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return parent::getGlobalSearchEloquentQuery()->orderByDesc('start_date');
+    }
+
+    public static function getGlobalSearchResultTitle(Model $record): string|Htmlable
+    {
+        return $record->displayName();
+    }
+
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        return array_filter(['Állapot' => $record->status?->getLabel(), 'Típus' => $record->type?->getLabel()]);
+    }
 
     public static function form(Schema $schema): Schema
     {

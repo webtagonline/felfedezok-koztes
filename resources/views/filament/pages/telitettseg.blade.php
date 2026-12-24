@@ -21,14 +21,20 @@
     @if (empty($columns))
         <div class="fz-card fz-muted" style="padding:24px;">Nincs túra a kiválasztott időszakban.</div>
     @else
-        <div style="display:flex; gap:20px; overflow-x:auto; padding:4px 4px 16px; align-items:flex-start;">
+        {{-- Túránként egy kártya, egymás alatt: balra a túra és a létszám, jobbra a résztvevők több hasábban. --}}
+        <div style="display:flex; flex-direction:column; gap:14px;">
+            @php($lastMonth = null)
             @foreach ($columns as $col)
                 @php
                     $bg = $col['ok'] ? '#e6f8ef' : '#fff0f2';
                     $fg = $col['ok'] ? '#05a660' : '#f9001f';
                 @endphp
-                <div class="fz-card" style="flex:0 0 240px; overflow:hidden;">
-                    <a href="{{ $col['participantsUrl'] }}" style="display:block; padding:18px 20px 14px; text-decoration:none; border-bottom:1px solid #e9edf7;">
+                @if ($col['month'] !== $lastMonth)
+                    @php($lastMonth = $col['month'])
+                    <div class="fz-muted" style="font-size:13px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; margin:6px 4px -4px;">{{ $col['month'] }}</div>
+                @endif
+                <div class="fz-card" style="display:flex; flex-wrap:wrap; overflow:hidden;">
+                    <a href="{{ $col['participantsUrl'] }}" style="flex:1 1 280px; max-width:360px; display:block; padding:16px 20px; text-decoration:none; border-right:1px solid #e9edf7;">
                         <div class="fz-muted" style="font-size:13px; font-weight:500;">{{ $col['dates'] }} @if ($col['level']) · {{ $col['level'] }} @endif</div>
                         <div class="fz-navy" style="font-size:16px; font-weight:700; line-height:1.3; letter-spacing:-0.02em; margin:4px 0 10px;">{{ $col['name'] }}</div>
                         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -42,20 +48,22 @@
                             </div>
                         @endif
                     </a>
-                    <ol class="fz-navy" style="margin:0; padding:10px 20px 10px 38px; font-size:14px; line-height:1.5; font-weight:700; letter-spacing:-0.02em;">
-                        @forelse ($col['rows'] as $row)
-                            <li style="margin:2px 0;">
-                                <a href="{{ $row['url'] }}" style="color:inherit; text-decoration:none;">{{ $row['name'] }}</a>
-                                @if ($row['notes'])
-                                    <span class="fz-muted" style="font-weight:500;"> – {{ $row['notes'] }}</span>
-                                @endif
-                            </li>
-                        @empty
-                            <li class="fz-muted" style="list-style:none; margin-left:-18px; font-weight:500;">Még nincs jelentkező</li>
-                        @endforelse
-                    </ol>
-                    <div style="padding:0 20px 16px; font-size:13px; font-weight:500;">
-                        <a href="{{ $col['tourUrl'] }}" style="color:#707eae;">Túra adatlapja →</a>
+                    <div style="flex:3 1 320px; min-width:0; padding:12px 20px 14px;">
+                        <ol class="fz-navy" style="margin:0; padding-left:22px; columns:230px; column-gap:36px; font-size:14px; line-height:1.5; font-weight:700; letter-spacing:-0.02em;">
+                            @forelse ($col['rows'] as $row)
+                                <li style="margin:2px 0; break-inside:avoid;">
+                                    <a href="{{ $row['url'] }}" style="color:inherit; text-decoration:none;">{{ $row['name'] }}</a>
+                                    @if ($row['notes'])
+                                        <span class="fz-muted" style="font-weight:500;"> – {{ $row['notes'] }}</span>
+                                    @endif
+                                </li>
+                            @empty
+                                <li class="fz-muted" style="list-style:none; margin-left:-18px; font-weight:500;">Még nincs jelentkező</li>
+                            @endforelse
+                        </ol>
+                        <div style="margin-top:8px; font-size:13px; font-weight:500;">
+                            <a href="{{ $col['tourUrl'] }}" style="color:#707eae;">Túra adatlapja →</a>
+                        </div>
                     </div>
                 </div>
             @endforeach

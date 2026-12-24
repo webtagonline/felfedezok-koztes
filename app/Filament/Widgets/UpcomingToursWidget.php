@@ -16,7 +16,7 @@ class UpcomingToursWidget extends TableWidget
 {
     protected static ?int $sort = 1;
 
-    protected int|string|array $columnSpan = 'full';
+    protected int|string|array $columnSpan = ['default' => 'full', 'xl' => 2];
 
     public function table(Table $table): Table
     {
@@ -62,6 +62,7 @@ class UpcomingToursWidget extends TableWidget
                 Action::make('resztvevok')
                     ->label('Résztvevők')
                     ->icon('heroicon-o-users')
+                    ->iconButton()
                     ->url(fn (Tour $record) => RegistrationResource::getUrl('index', ['tour' => $record->getKey()])),
             ])
             ->emptyStateHeading('Nincs közelgő túra');

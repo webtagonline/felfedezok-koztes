@@ -14,6 +14,8 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Model;
 
 /** Webshop-rendelések, amelyek nem túrák (felszerelés, explorersshop.hu): csak megtekintésre, oldalanként szűrhetően. */
 class ShopOrderResource extends Resource
@@ -34,6 +36,40 @@ class ShopOrderResource extends Resource
     protected static ?string $pluralModelLabel = 'webshop-rendelések';
 
     protected static ?string $navigationLabel = 'Webshop-rendelések';
+
+    protected static ?string $recordTitleAttribute = 'number';
+
+    protected static int $globalSearchResultsLimit = 10;
+
+    /** A felső kereső rendelésszámra is keres; a találat a rendelések listáját nyitja meg arra a számra szűrve. */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['number'];
+    }
+
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return parent::getGlobalSearchEloquentQuery()->with('person')->orderByDesc('ordered_at');
+    }
+
+    public static function getGlobalSearchResultTitle(Model $record): string|Htmlable
+    {
+        return 'Rendelés #'.$record->number;
+    }
+
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        return array_filter([
+            'Vevő' => $record->person?->full_name,
+            'Dátum' => $record->ordered_at?->format('Y.m.d.'),
+            'Összeg' => \App\Support\Money::huf($record->total),
+        ]);
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        return static::getUrl('index', ['search' => $record->number]);
+    }
 
     public static function canCreate(): bool
     {

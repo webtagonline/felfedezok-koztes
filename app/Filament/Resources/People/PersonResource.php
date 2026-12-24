@@ -26,6 +26,8 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use UnitEnum;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Model;
 
 class PersonResource extends Resource
 {
@@ -44,6 +46,26 @@ class PersonResource extends Resource
     protected static ?string $navigationLabel = 'Vendégek';
 
     protected static ?string $recordTitleAttribute = 'email';
+
+    protected static ?bool $shouldSplitGlobalSearchTerms = true;
+
+    protected static int $globalSearchResultsLimit = 20;
+
+    /** A felső kereső névre, e-mail-címre (az összevont további címekre is) és telefonszámra keres. */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['last_name', 'first_name', 'email', 'phone', 'aliases.email'];
+    }
+
+    public static function getGlobalSearchResultTitle(Model $record): string|Htmlable
+    {
+        return $record->full_name;
+    }
+
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        return array_filter(['E-mail' => $record->email, 'Telefon' => $record->phone]);
+    }
 
     public static function formComponents(): array
     {

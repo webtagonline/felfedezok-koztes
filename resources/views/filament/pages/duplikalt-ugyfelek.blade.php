@@ -13,7 +13,7 @@
             <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:10px;">
                 <span class="fz-muted" style="font-size:13px; font-weight:600; text-transform:uppercase; letter-spacing:.04em;">{{ $group['reason'] }}</span>
                 <x-filament::button color="gray" size="sm" icon="heroicon-o-x-mark"
-                    wire:click="distinct(@js($ids))"
+                    wire:click="distinct([{{ implode(',', $ids) }}])"
                     wire:confirm="Biztosan nem ugyanaz a személy? A csoport eltűnik a listából.">
                     Nem ugyanaz
                 </x-filament::button>
@@ -45,7 +45,7 @@
                                 <td style="padding:8px 4px; white-space:nowrap;">{{ $person['created'] }}</td>
                                 <td style="padding:8px 4px; text-align:right;">
                                     <x-filament::button size="sm" icon="heroicon-o-arrows-pointing-in"
-                                        wire:click="keep({{ $person['id'] }}, @js($ids))"
+                                        wire:click="keep({{ $person['id'] }}, [{{ implode(',', $ids) }}])"
                                         wire:confirm="{{ $person['name'] }} ({{ $person['email'] }}) marad meg, a többi ügyfél beleolvad. Nem visszavonható. Mehet?">
                                         Ezt tartsd meg
                                     </x-filament::button>

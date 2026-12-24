@@ -12,6 +12,7 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\HtmlString;
 
 /**
  * Irányítópult: bevétel a WooCommerce-rendelésekből (nem a Billingo-számlákból).
@@ -34,6 +35,12 @@ class RevenueOverviewWidget extends StatsOverviewWidget
     protected static ?int $sort = 0;
 
     protected int|array|null $columns = 3;
+
+    /** Széles képernyőn mind az öt csempe egy sorban, keskenyebben három, illetve kettő oszlopban. */
+    protected function getColumns(): int|array|null
+    {
+        return ['@md' => 2, '@3xl' => 3, '@5xl' => 5, '!@md' => 2, '!@xl' => 5];
+    }
 
     protected function getStats(): array
     {
@@ -76,7 +83,7 @@ class RevenueOverviewWidget extends StatsOverviewWidget
         );
 
         $stats[] = $this->compared(
-            'Ehavi értékesítés a boltban (explorersshop.hu)',
+            'Ehavi bolti forgalom (explorersshop.hu)',
             $this->revenue($shopSites, $monthFrom, $now),
             $this->revenue($shopSites, $lastMonthFrom, $lastMonthTo),
             fn (int $value) => Money::huf($value),
@@ -89,7 +96,8 @@ class RevenueOverviewWidget extends StatsOverviewWidget
     /** Érték a tavalyi ugyanezen időszakhoz mérve: alatta a tavalyi szám és a változás százalékban. */
     private function compared(string $label, int $current, int $previous, callable $format, string $icon): Stat
     {
-        $stat = Stat::make($label, $format($current))->icon($icon);
+        // Öt csempe fér egy sorba: ikon nélkül, a szám kisebb betűvel és törés nélkül (a stílus itt van, nem a témában).
+        $stat = Stat::make($label, new HtmlString('<span style="font-size:19px; white-space:nowrap;">'.e($format($current)).'</span>'));
 
         if ($previous <= 0) {
             return $stat->description($current > 0 ? 'tavaly ugyanekkor: nem volt' : 'tavaly ugyanekkor: '.$format(0));

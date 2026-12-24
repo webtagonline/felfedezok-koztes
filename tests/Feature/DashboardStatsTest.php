@@ -3,7 +3,14 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Filament\Pages\DuplikaltUgyfelek;
+use App\Filament\Resources\People\PersonResource;
+use App\Filament\Resources\ShopOrders\ShopOrderResource;
+use App\Filament\Resources\Tours\TourResource;
+use App\Filament\Widgets\RecentOrdersWidget;
 use App\Filament\Widgets\RevenueOverviewWidget;
+use App\Filament\Widgets\UpcomingToursWidget;
+use App\Models\Person;
 use App\Models\ActivityLog;
 use App\Models\HidEvent;
 use App\Models\ShopOrder;
@@ -18,6 +25,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
 use ReflectionMethod;
 use Tests\TestCase;
 
@@ -42,8 +50,9 @@ class DashboardStatsTest extends TestCase
     {
         $widget = new RevenueOverviewWidget;
 
+        // A csempe értéke formázott (kisebb betű, törés nélkül): a tesztben csak a szöveg számít.
         return collect((new ReflectionMethod($widget, 'getStats'))->invoke($widget))
-            ->mapWithKeys(fn (Stat $stat) => [(string) $stat->getLabel() => [(string) $stat->getValue(), (string) $stat->getDescription()]])
+            ->mapWithKeys(fn (Stat $stat) => [(string) $stat->getLabel() => [strip_tags((string) $stat->getValue()), (string) $stat->getDescription()]])
             ->all();
     }
 
@@ -74,7 +83,7 @@ class DashboardStatsTest extends TestCase
         $this->assertSame([Money::huf(210000), 'tavaly ugyanekkor: '.Money::huf(90000).' (+133%)'], $stats['Eheti bevétel']);
         $this->assertSame([Money::huf(270000), 'tavaly ugyanekkor: '.Money::huf(110000).' (+145%)'], $stats['Ehavi bevétel']);
         $this->assertSame([Money::huf(340000), 'tavaly ugyanekkor: '.Money::huf(110000).' (+209%)'], $stats['Idei bevétel']);
-        $this->assertSame([Money::huf(15000), 'tavaly ugyanekkor: nem volt'], $stats['Ehavi értékesítés a boltban (explorersshop.hu)']);
+        $this->assertSame([Money::huf(15000), 'tavaly ugyanekkor: nem volt'], $stats['Ehavi bolti forgalom (explorersshop.hu)']);
         $this->assertSame('0 hely', $stats['Ehavi eladott túrahelyek'][0]);
     }
 
@@ -178,6 +187,70 @@ class DashboardStatsTest extends TestCase
         SyncService::forSite('felfedezok.hu')->run();
         $byIds = Http::recorded(fn (Request $request) => str_contains($request->url(), '/orders?') && preg_match('/[?&]ids=/', $request->url()) === 1);
         $this->assertCount(1, $byIds, $byIds->map(fn (array $pair) => $pair[0]->url())->implode(' | '));
+    }
+
+    public function test_dashboard_shows_five_tiles_in_a_row_and_recent_orders_as_cards(): void
+    {
+        $this->seed(\Database\Seeders\DemoSeeder::class);
+        $office = User::where('role', UserRole::Iroda)->firstOrFail();
+        $office->forceFill(['app_authentication_secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'])->save();
+        $this->actingAs($office->refresh());
+
+        $person = Person::create(['email' => 'anna@example.test', 'last_name' => 'Kis', 'first_name' => 'Anna']);
+        $this->order('processing', 94000, now()->toDateTimeString(), null, ['woo_order_id' => 23210, 'number' => '23210', 'person_id' => $person->id,
+            'items' => [['product_id' => 1, 'name' => 'Tavaszi alapozó', 'quantity' => 1, 'total' => 94000, 'tour_id' => null]]]);
+
+        $widget = new RevenueOverviewWidget;
+        $this->assertSame(5, (new ReflectionMethod($widget, 'getColumns'))->invoke($widget)['@5xl']);
+        $this->assertCount(5, $this->stats());
+
+        Livewire::test(RecentOrdersWidget::class)
+            ->assertSee('#23210 · Kis Anna')
+            ->assertSee('1 × Tavaszi alapozó')
+            ->assertSee('94 000 Ft')
+            ->assertSee('Feldolgozás alatt');
+        Livewire::test(UpcomingToursWidget::class)->assertOk();
+        $this->get('/')->assertOk();
+    }
+
+    public function test_top_search_finds_guests_by_name_past_tours_and_order_numbers(): void
+    {
+        $person = Person::create(['email' => 'anna@example.test', 'last_name' => 'Kis', 'first_name' => 'Anna', 'phone' => '+36 30 123 4567']);
+        Person::create(['email' => 'bela@example.test', 'last_name' => 'Nagy', 'first_name' => 'Béla']);
+        $past = Tour::create(['name' => 'Krk tengeri túra', 'type' => \App\Enums\TourType::Tura, 'status' => \App\Enums\TourStatus::Lezajlott, 'start_date' => '2024-06-01']);
+        $future = Tour::create(['name' => 'Krk tavaszi túra', 'type' => \App\Enums\TourType::Tura, 'status' => \App\Enums\TourStatus::Meghirdetett, 'start_date' => now()->addMonth()]);
+        $this->order('completed', 5000, '2026-12-01 10:00:00', null, ['woo_order_id' => 23210, 'number' => '23210', 'person_id' => $person->id]);
+
+        // Vendég: névre (két szóval is), telefonszámra és e-mail-címre.
+        $titles = fn (string $resource, string $search) => $resource::getGlobalSearchResults($search)->map(fn ($result) => (string) $result->title)->all();
+        $this->assertSame(['Kis Anna'], $titles(PersonResource::class, 'kis anna'));
+        $this->assertSame(['Kis Anna'], $titles(PersonResource::class, '123 4567'));
+        $this->assertSame(['Nagy Béla'], $titles(PersonResource::class, 'bela@example'));
+
+        // Túra: a lezajlott is megvan, a legfrissebb elöl, dátummal a címben.
+        $this->assertSame([$future->displayName(), $past->displayName()], $titles(TourResource::class, 'krk'));
+
+        // Rendelésszám: a rendelések listájára visz, a számra szűrve.
+        $order = ShopOrderResource::getGlobalSearchResults('23210')->sole();
+        $this->assertSame('Rendelés #23210', (string) $order->title);
+        $this->assertStringContainsString('search=23210', $order->url);
+    }
+
+    public function test_duplicate_page_buttons_carry_the_ids_and_mark_distinct(): void
+    {
+        $this->seed(\Database\Seeders\DemoSeeder::class);
+        $office = User::where('role', UserRole::Iroda)->firstOrFail();
+        $this->actingAs($office->refresh());
+        $a = Person::create(['email' => 'kis.anna@example.test', 'last_name' => 'Kis', 'first_name' => 'Anna', 'phone' => '+36 30 123 4567']);
+        $b = Person::create(['email' => 'anna.kis@example.test', 'last_name' => 'Kis', 'first_name' => 'Anna', 'phone' => '06 30 123 4567']);
+
+        // A gombokban a tényleges azonosítók állnak (korábban a le nem fordított „@js(...)” szöveg került ki, ezért nem működtek).
+        Livewire::test(DuplikaltUgyfelek::class)
+            ->assertSeeHtml('distinct(['.$a->id.','.$b->id.'])')
+            ->assertSeeHtml('keep('.$a->id.', ['.$a->id.','.$b->id.'])')
+            ->assertDontSeeHtml('@js(')
+            ->call('distinct', [$a->id, $b->id])
+            ->assertDontSeeHtml('distinct(['.$a->id.','.$b->id.'])');
     }
 
     public function test_zero_total_order_is_shown_as_completed(): void

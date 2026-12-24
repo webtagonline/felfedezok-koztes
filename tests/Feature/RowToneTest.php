@@ -152,6 +152,15 @@ class RowToneTest extends TestCase
         $this->get('/osszekotes')->assertOk()->assertSee('fz-chip', false);
     }
 
+    public function test_theme_stylesheet_address_changes_with_its_content(): void
+    {
+        $this->office();
+        $hash = substr(md5_file(resource_path('css/felfedezok-theme.css')), 0, 12);
+
+        // A böngészők a címe alapján gyorsítótárazzák: ha a stíluslap változik, a címe is változzon.
+        $this->get('/')->assertOk()->assertSee('felfedezok-theme.css?v='.$hash, false);
+    }
+
     public function test_duplicates_page_marks_the_record_with_the_most_registrations(): void
     {
         $this->office();

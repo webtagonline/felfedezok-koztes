@@ -82,6 +82,11 @@ class AppServiceProvider extends ServiceProvider
         Passport::tokensExpireIn(CarbonInterval::hours(max(1, (int) config('mcp.token_hours', 8))));
         Passport::refreshTokensExpireIn(CarbonInterval::days(max(1, (int) config('mcp.refresh_days', 30))));
 
+        // A stíluslap címe a tartalmával együtt változzon (…css?v=<lenyomat>): a szerver egy hétig gyorsítótárazhatóként adja ki,
+        // ezért változatlan címmel a böngészők frissítés után is a régi stílust mutatnák az új oldalakhoz.
+        $theme = resource_path('css/felfedezok-theme.css');
+        FilamentAsset::appVersion(is_file($theme) ? substr((string) md5_file($theme), 0, 12) : null);
+
         // Horizon UI-alapú megjelenés a felfedezok.hu pirosával; a `php artisan filament:assets` másolja ki (deploy.sh).
         FilamentAsset::register([
             Css::make('felfedezok-theme', resource_path('css/felfedezok-theme.css')),

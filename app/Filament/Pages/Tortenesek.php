@@ -87,7 +87,7 @@ class Tortenesek extends Page
                 'link' => $o->person ? PersonResource::getUrl('edit', ['record' => $o->person_id]) : null,
                 'reszlet' => collect($o->items)->map(fn ($i) => $i['quantity'].' × '.$i['name'])->implode(', '),
                 'cimke' => ['tura' => 'Túra', 'shop' => 'Termék', 'vegyes' => 'Túra + termék'][$o->kind] ?? $o->kind,
-                'allapot' => \App\Filament\Resources\ShopOrders\ShopOrderResource::STATUSES[$o->status] ?? $o->status,
+                'allapot' => \App\Filament\Resources\ShopOrders\ShopOrderResource::STATUSES[$o->displayStatus()] ?? $o->status,
                 'osszeg' => (int) $o->total,
             ])->all();
     }

@@ -30,6 +30,16 @@ class ShopOrder extends Model
         ];
     }
 
+    /**
+     * A megjelenített állapot. A 0 Ft-os rendelést (korábban vett utalvánnyal, kuponnal vagy bérlettel fizették)
+     * a WooCommerce „feldolgozás alatt” állapotban hagyja, pedig nincs vele teendő: itt teljesítettként látszik.
+     * A webshopban tárolt állapotot ez nem változtatja meg.
+     */
+    public function displayStatus(): string
+    {
+        return $this->status === 'processing' && (float) $this->total <= 0 ? 'completed' : (string) $this->status;
+    }
+
     public function person(): BelongsTo
     {
         return $this->belongsTo(Person::class);

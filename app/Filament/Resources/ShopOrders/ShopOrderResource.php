@@ -58,7 +58,9 @@ class ShopOrderResource extends Resource
                 TextColumn::make('kind')->label('Fajta')->badge()
                     ->formatStateUsing(fn (?string $state) => ['tura' => 'Túra', 'shop' => 'Termék', 'vegyes' => 'Túra + termék'][$state] ?? $state)
                     ->color(fn (?string $state) => ['tura' => 'primary', 'shop' => 'info', 'vegyes' => 'warning'][$state] ?? 'gray'),
+                // A 0 Ft-os (utalvánnyal fizetett) rendelés teljesítettként látszik, lásd ShopOrder::displayStatus().
                 TextColumn::make('status')->label('Állapot')->badge()
+                    ->state(fn (ShopOrder $record) => $record->displayStatus())
                     ->formatStateUsing(fn (?string $state) => self::STATUSES[$state] ?? $state)
                     ->color(fn (?string $state) => match ($state) {
                         'processing', 'completed' => 'success',

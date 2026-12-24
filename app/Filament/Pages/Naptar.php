@@ -17,7 +17,10 @@ use Illuminate\Support\Carbon;
 use Livewire\Attributes\Url;
 use UnitEnum;
 
-/** Naptár: a túrák listája hónapokra bontva, a telítettség színével, nyitott teendőkkel. */
+/**
+ * Naptár: alapból havi naptárnézet (a több napos túra sávként húzódik a napjain), a telítettség színével;
+ * átváltható a hónapokra bontott listára, ahol a nyitott teendők is látszanak.
+ */
 class Naptar extends Page
 {
     protected string $view = 'filament.pages.naptar';
@@ -56,6 +59,102 @@ class Naptar extends Page
     public function maiHonap(): void
     {
         $this->honap = now()->format('Y-m');
+    }
+
+    /** naptar (alapértelmezett) vagy lista. */
+    #[Url]
+    public string $nezet = 'naptar';
+
+    public function setNezet(string $nezet): void
+    {
+        $this->nezet = $nezet === 'lista' ? 'lista' : 'naptar';
+    }
+
+    /**
+     * A kiválasztott hónap naptárrácsa: hetek hétfőtől vasárnapig, a túrák sávként (a hétvégén túlnyúló túra a
+     * következő hét elején folytatódik). Egy héten belül az egymást átfedő túrák külön sorba kerülnek.
+     *
+     * @return array{count: int, weeks: array<int, array{days: array, segments: array, lanes: int}>}
+     */
+    public function calendar(): array
+    {
+        $month = $this->month();
+        $monthStart = $month->copy()->startOfMonth();
+        $monthEnd = $month->copy()->endOfMonth()->startOfDay();
+        $gridStart = $monthStart->copy()->startOfWeek(Carbon::MONDAY);
+        $gridEnd = $monthEnd->copy()->endOfWeek(Carbon::SUNDAY)->startOfDay();
+
+        $tours = Tour::query()
+            ->withOverview()
+            ->whereDate('start_date', '<=', $gridEnd)
+            ->where(fn ($query) => $query
+                ->whereDate('end_date', '>=', $gridStart)
+                ->orWhere(fn ($single) => $single->whereNull('end_date')->whereDate('start_date', '>=', $gridStart)))
+            ->when($this->kategoria !== 'mind', fn ($query) => $query->category($this->kategoria))
+            ->orderBy('start_date')
+            ->orderByDesc('end_date')
+            ->get()
+            ->map(function (Tour $tour) {
+                $start = $tour->start_date->copy()->startOfDay();
+                $end = ($tour->end_date ?? $tour->start_date)->copy()->startOfDay();
+
+                return [
+                    'start' => $start,
+                    'end' => $end->lt($start) ? $start : $end,
+                    'name' => $tour->name,
+                    'headcount' => $tour->confirmedHeadcount(),
+                    'ok' => $tour->confirmedHeadcount() >= $tour->minimum(),
+                    'url' => TourResource::getUrl('edit', ['record' => $tour]),
+                    'title' => $start->format('Y.m.d.').($end->gt($start) ? '–'.$end->format('m.d.') : '').' · '.$tour->name
+                        .' · '.$tour->confirmedHeadcount().' fő (min. '.$tour->minimum().($tour->capacity_max !== null ? ', max. '.$tour->capacity_max : '').')'
+                        .($tour->guides->isNotEmpty() ? ' · '.$tour->guides->pluck('name')->implode(', ') : '')
+                        .((int) $tour->open_tasks_count > 0 ? ' · '.$tour->open_tasks_count.' teendő' : ''),
+                ];
+            });
+
+        $weeks = [];
+        for ($weekStart = $gridStart->copy(); $weekStart->lte($gridEnd); $weekStart = $weekStart->copy()->addWeek()) {
+            $weekEnd = $weekStart->copy()->addDays(6);
+
+            $days = [];
+            for ($i = 0; $i < 7; $i++) {
+                $date = $weekStart->copy()->addDays($i);
+                $days[] = ['date' => $date, 'inMonth' => $date->month === $month->month, 'today' => $date->isToday()];
+            }
+
+            $lanes = [];
+            $segments = [];
+            foreach ($tours as $tour) {
+                if ($tour['end']->lt($weekStart) || $tour['start']->gt($weekEnd)) {
+                    continue;
+                }
+
+                $from = $tour['start']->lt($weekStart) ? 0 : (int) abs($weekStart->diffInDays($tour['start']));
+                $to = $tour['end']->gt($weekEnd) ? 6 : (int) abs($weekStart->diffInDays($tour['end']));
+
+                // Az első sor, ahol a túra nem ütközik a már elhelyezettekkel.
+                $lane = 0;
+                while (isset($lanes[$lane]) && $lanes[$lane] >= $from) {
+                    $lane++;
+                }
+                $lanes[$lane] = $to;
+
+                $segments[] = [
+                    'from' => $from,
+                    'span' => $to - $from + 1,
+                    'lane' => $lane,
+                    'continued' => $tour['start']->lt($weekStart),
+                    'continues' => $tour['end']->gt($weekEnd),
+                ] + $tour;
+            }
+
+            $weeks[] = ['days' => $days, 'segments' => $segments, 'lanes' => max(2, count($lanes))];
+        }
+
+        return [
+            'count' => $tours->filter(fn (array $tour) => $tour['start']->lte($monthEnd) && $tour['end']->gte($monthStart))->count(),
+            'weeks' => $weeks,
+        ];
     }
 
     /** Mind, tengeri, hazai vagy kepzes. */

@@ -43,6 +43,7 @@ class RecentOrdersWidget extends TableWidget
                 TextColumn::make('kind')->label('Típus')->badge()->color('gray')
                     ->formatStateUsing(fn (?string $state) => ['tura' => 'Túra', 'shop' => 'Termék', 'vegyes' => 'Túra + termék'][$state] ?? $state),
                 TextColumn::make('status')->label('Állapot')->badge()
+                    ->state(fn (ShopOrder $record) => $record->displayStatus())
                     ->formatStateUsing(fn (?string $state) => ShopOrderResource::STATUSES[$state] ?? $state)
                     ->color(fn (?string $state) => match ($state) {
                         'processing', 'completed' => 'success',

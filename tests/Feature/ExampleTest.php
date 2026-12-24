@@ -76,7 +76,8 @@ class ExampleTest extends TestCase
 
         $this->actingAs($guide)->get('/')->assertForbidden();
         $this->actingAs($office)->get('/')->assertOk();
-        $this->actingAs($guide)->get('/tv')->assertOk();
+        // A túravezetői felületnek nincs külön kezdőlapja: a „Túráim” listára visz.
+        $this->actingAs($guide)->followingRedirects()->get('/tv')->assertOk();
     }
 
     public function test_office_pages_render(): void
@@ -133,12 +134,13 @@ class ExampleTest extends TestCase
     {
         $user->forceFill(['app_authentication_secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'])->save();
 
-        return $user;
+        // Az adatbázis alapértékei (pl. aktív = igen) a létrehozott példányon is szerepeljenek, mint belépéskor.
+        return $user->refresh();
     }
 
     public function test_user_without_two_factor_is_sent_to_set_it_up(): void
     {
-        $office = User::create(['name' => 'Új', 'email' => 'uj@example.test', 'password' => 'x', 'role' => UserRole::Iroda]);
+        $office = User::create(['name' => 'Új', 'email' => 'uj@example.test', 'password' => 'x', 'role' => UserRole::Iroda])->refresh();
 
         $this->actingAs($office)->get('/tours')->assertRedirect();
     }

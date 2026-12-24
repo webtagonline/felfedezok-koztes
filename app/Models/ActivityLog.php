@@ -31,6 +31,7 @@ class ActivityLog extends Model
         'login_failed' => 'Sikertelen belépés',
         'received' => 'Adatot küldött',
         'notified' => 'Értesítést küldött',
+        'emlekezteto' => 'E-mailt küldött',
         'sync' => 'Szinkron',
         'migrate' => 'Adatátvétel',
         'mcp_read' => 'ChatGPT lekérdezés',

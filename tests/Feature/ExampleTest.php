@@ -88,7 +88,7 @@ class ExampleTest extends TestCase
         foreach (['/', '/telitettseg', '/tours', '/registrations', '/people', '/tasks', '/naptar', '/payments', '/billingo-invoices', '/boats', '/shop-orders', '/newsletter-campaigns', '/osszekotes', '/naplo', '/ledger-entries', '/team-events', '/guides', '/users',
             // A listák fülei is (a fül lekérdezése külön fut le).
             '/shop-orders?tab=tura', '/shop-orders?tab=shop', '/naplo?tab=webshop', '/naplo?tab=felhasznalo', '/tours?tab=lezajlott', '/tours?tab=mind',
-            '/tortenesek?ful=bolt', '/tortenesek?ful=adatlapok', '/telitettseg?kategoria=tengeri', '/duplikalt-ugyfelek'] as $url) {
+            '/levelsablonok', '/people?tab=iden', '/tortenesek?ful=bolt', '/tortenesek?ful=adatlapok', '/telitettseg?kategoria=tengeri', '/duplikalt-ugyfelek'] as $url) {
             $this->actingAs($office)->get($url)->assertOk();
         }
 

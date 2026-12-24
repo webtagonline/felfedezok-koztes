@@ -29,6 +29,10 @@ use Filament\Tables\Table;
 use UnitEnum;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+use Illuminate\Database\Eloquent\Builder;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Enums\FiltersLayout;
 
 class PersonResource extends Resource
 {
@@ -100,11 +104,37 @@ class PersonResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn ($query) => $query
-                ->withCount('registrations')
-                // Összes költés: a túrabefizetések (visszatérítéssel csökkentve) és a webshopban vett egyéb termékek (utalvány, bérlet, felszerelés).
-                ->withSum('payments as tour_spent', 'amount')
-                ->withSum(['shopOrders as shop_spent' => fn ($q) => $q->whereIn('status', (array) config('hid.paid_statuses'))->where('currency', 'HUF')], 'shop_total'))
+            ->modifyQueryUsing(function (Builder $query, $livewire) {
+                // Időszak nélkül minden vendég és a teljes költés; időszakkal csak az akkor fizetők, az időszak számaival.
+                [$from, $to] = self::period($livewire);
+                $paid = (array) config('hid.paid_statuses');
+                $orderDate = 'COALESCE(shop_orders.paid_at, shop_orders.ordered_at)';
+                $between = fn ($q, string $column) => $q
+                    ->when($from, fn ($q) => $q->whereRaw("{$column} >= ?", [$from->toDateTimeString()]))
+                    ->when($to, fn ($q) => $q->whereRaw("{$column} <= ?", [$to->toDateTimeString()]));
+
+                $query
+                    ->withCount(['registrations' => fn ($q) => $q->when($from || $to, fn ($q) => $q->whereHas('payments', fn ($p) => $between($p, 'payments.paid_at')))])
+                    // Költés: a túrabefizetések (visszatérítéssel csökkentve) és a webshopban vett egyéb termékek (utalvány, bérlet, felszerelés).
+                    ->withSum(['payments as tour_spent' => fn ($q) => $between($q, 'payments.paid_at')], 'amount')
+                    ->withSum(['shopOrders as shop_spent' => fn ($q) => $between($q->whereIn('status', $paid)->where('currency', 'HUF'), $orderDate)], 'shop_total');
+
+                if ($from || $to) {
+                    $query->where(fn ($q) => $q
+                        ->whereHas('payments', fn ($p) => $between($p, 'payments.paid_at'))
+                        ->orWhereHas('shopOrders', fn ($o) => $between($o->whereIn('status', $paid), $orderDate)));
+                }
+
+                return $query;
+            })
+            ->description(function ($livewire) {
+                [$from, $to] = self::period($livewire);
+
+                return $from || $to
+                    ? 'Időszak: '.($from?->format('Y.m.d.') ?? 'a kezdetektől').' – '.($to?->format('Y.m.d.') ?? 'ma')
+                        .'. A lista azokat mutatja, akik ebben az időszakban fizettek; a Jelentkezések és a költés is erre az időszakra vonatkozik.'
+                    : null;
+            })
             ->defaultSort('last_name')
             ->columns([
                 TextColumn::make('last_name')->label('Név')
@@ -115,7 +145,8 @@ class PersonResource extends Resource
                 TextColumn::make('phone')->label('Telefon')->searchable()->placeholder('–'),
                 TextColumn::make('level')->label('Szint')->badge()->placeholder('–'),
                 TextColumn::make('registrations_count')->label('Jelentkezések')->sortable()->alignCenter(),
-                TextColumn::make('osszes_koltes')->label('Összes költés')->alignEnd()
+                TextColumn::make('osszes_koltes')->alignEnd()
+                    ->label(fn ($livewire) => array_filter(self::period($livewire)) ? 'Költés az időszakban' : 'Összes költés')
                     ->state(fn (Person $record) => Money::huf((int) $record->tour_spent + (int) round((float) $record->shop_spent)))
                     ->tooltip('Túrabefizetések (a visszatérítésekkel csökkentve) és a webshopban vett egyéb termékek együtt')
                     ->sortable(query: fn ($query, string $direction) => $query->orderByRaw('(COALESCE(tour_spent, 0) + COALESCE(shop_spent, 0)) '.($direction === 'desc' ? 'desc' : 'asc'))),
@@ -126,8 +157,47 @@ class PersonResource extends Resource
                 SelectFilter::make('level')->label('Szint')->options(Level::class),
                 SelectFilter::make('source_site')->label('Forrásoldal')
                     ->options(['felfedezok.hu' => 'felfedezok.hu', 'explorersshop.hu' => 'explorersshop.hu']),
-            ])
+                // A szűkítést a lista lekérdezése végzi (lásd period()), mert a költés oszlopa is ettől függ.
+                Filter::make('idoszak')->label('Időszak')
+                    ->form([
+                        DatePicker::make('tol')->label('Időszak kezdete'),
+                        DatePicker::make('ig')->label('Időszak vége'),
+                    ])
+                    ->columns(2)
+                    ->columnSpan(2)
+                    ->indicateUsing(fn (array $data) => array_values(array_filter([
+                        filled($data['tol'] ?? null) ? 'Ettől: '.Carbon::parse($data['tol'])->format('Y.m.d.') : null,
+                        filled($data['ig'] ?? null) ? 'Eddig: '.Carbon::parse($data['ig'])->format('Y.m.d.') : null,
+                    ]))),
+            ], layout: FiltersLayout::AboveContent)
+            ->filtersFormColumns(4)
             ->recordActions([EditAction::make()]);
+    }
+
+    /**
+     * A lista időszaka: a fül (Idén / Elmúlt 3 év) és a dátumszűrő közös része.
+     *
+     * @return array{0: ?Carbon, 1: ?Carbon}
+     */
+    public static function period(mixed $livewire): array
+    {
+        $from = match ($livewire->activeTab ?? null) {
+            'iden' => now()->startOfYear(),
+            'harom_ev' => now()->subYears(3)->startOfDay(),
+            default => null,
+        };
+        $to = null;
+
+        $filter = is_object($livewire) && method_exists($livewire, 'getTableFilterState') ? ($livewire->getTableFilterState('idoszak') ?? []) : [];
+        if (filled($filter['tol'] ?? null)) {
+            $start = Carbon::parse($filter['tol'])->startOfDay();
+            $from = $from && $from->gt($start) ? $from : $start;
+        }
+        if (filled($filter['ig'] ?? null)) {
+            $to = Carbon::parse($filter['ig'])->endOfDay();
+        }
+
+        return [$from, $to];
     }
 
     public static function getRelations(): array

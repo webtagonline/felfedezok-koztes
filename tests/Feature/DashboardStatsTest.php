@@ -330,6 +330,51 @@ class DashboardStatsTest extends TestCase
         $this->assertSame(1, substr_count($html, '1 × Donegal – Előleg, 1 × Donegal – Túradíj 1.részlet'));
     }
 
+    public function test_guest_list_can_be_narrowed_to_a_period_and_shows_that_periods_spending(): void
+    {
+        $this->seed(\Database\Seeders\DemoSeeder::class);
+        $office = User::where('role', UserRole::Iroda)->firstOrFail();
+        $this->actingAs($office->refresh());
+        \App\Models\Payment::query()->delete();
+        ShopOrder::query()->delete();
+
+        $tour = Tour::create(['name' => 'Krk', 'type' => \App\Enums\TourType::Tura, 'status' => \App\Enums\TourStatus::Lezajlott, 'start_date' => now()->subMonth()]);
+        $guest = function (string $name, array $payments) use ($tour) {
+            $person = Person::create(['email' => strtolower($name).'@example.test', 'last_name' => 'Időszak', 'first_name' => $name]);
+            $registration = $person->registrations()->create(['tour_id' => $tour->id, 'status' => \App\Enums\RegistrationStatus::Kifizetve]);
+            foreach ($payments as [$amount, $paidAt]) {
+                $registration->payments()->create(['type' => \App\Enums\PaymentType::Teljes, 'gateway' => \App\Enums\PaymentGateway::Barion, 'amount' => $amount, 'paid_at' => $paidAt]);
+            }
+
+            return $person;
+        };
+        // Idei: idén és két éve is fizetett; Tavalyelotti: csak két éve; Regi: öt éve; Bolti: idén csak utalványt vett.
+        $idei = $guest('Idei', [[100000, now()->startOfYear()->addDays(10)], [40000, now()->subYears(2)]]);
+        $tavalyelotti = $guest('Tavalyelotti', [[70000, now()->subYears(2)]]);
+        $regi = $guest('Regi', [[90000, now()->subYears(5)]]);
+        $bolti = Person::create(['email' => 'bolti@example.test', 'last_name' => 'Időszak', 'first_name' => 'Bolti']);
+        $this->order('completed', 15000, now()->startOfYear()->addDays(5)->toDateTimeString(), null, ['person_id' => $bolti->id, 'kind' => 'shop', 'shop_total' => 15000]);
+
+        $list = fn () => Livewire::test(\App\Filament\Resources\People\Pages\ListPeople::class)->searchTable('Időszak');
+
+        // Mind: mindenki, a teljes költéssel.
+        $list()->assertCanSeeTableRecords([$idei, $tavalyelotti, $regi, $bolti])->assertSee(Money::huf(140000))->assertSee('Összes költés');
+        // Idén: csak aki idén fizetett, az idei összeggel.
+        $list()->set('activeTab', 'iden')
+            ->assertCanSeeTableRecords([$idei, $bolti])->assertCanNotSeeTableRecords([$tavalyelotti, $regi])
+            ->assertSee(Money::huf(100000))->assertDontSee(Money::huf(140000))->assertSee(Money::huf(15000))
+            ->assertSee('Költés az időszakban');
+        // Elmúlt 3 év.
+        $list()->set('activeTab', 'harom_ev')
+            ->assertCanSeeTableRecords([$idei, $tavalyelotti, $bolti])->assertCanNotSeeTableRecords([$regi])
+            ->assertSee(Money::huf(140000))->assertSee(Money::huf(70000));
+        // Szabad dátumtartomány: a hat évvel ezelőtti naptól a négy évvel ezelőttiig.
+        $list()->set('tableFilters', ['idoszak' => ['tol' => now()->subYears(6)->toDateString(), 'ig' => now()->subYears(4)->toDateString()]])
+            ->assertCanSeeTableRecords([$regi])->assertCanNotSeeTableRecords([$idei, $tavalyelotti, $bolti])
+            ->assertSee(Money::huf(90000))
+            ->sortTable('osszes_koltes', 'desc')->assertSuccessful();
+    }
+
     public function test_duplicate_page_buttons_carry_the_ids_and_mark_distinct(): void
     {
         $this->seed(\Database\Seeders\DemoSeeder::class);

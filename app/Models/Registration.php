@@ -31,6 +31,7 @@ class Registration extends Model
             'status' => RegistrationStatus::class,
             'payment_deadline' => 'date',
             'cancelled_at' => 'date',
+            'form_reminded_at' => 'datetime',
             'is_gift' => 'boolean',
         ];
     }

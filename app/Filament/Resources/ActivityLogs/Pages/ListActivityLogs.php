@@ -18,12 +18,13 @@ class ListActivityLogs extends ListRecords
 
     public function getTabs(): array
     {
+        // A lekérdezést a Filament a paraméter neve szerint adja át: a neve csak „$query” lehet (más néven a fül hibát ad).
         return [
             'mind' => Tab::make('Mind'),
-            'felhasznalo' => Tab::make('Felhasználók')->modifyQueryUsing(fn (Builder $q) => $q->where('log', 'felhasznalo')),
-            'webshop' => Tab::make('Webshop')->modifyQueryUsing(fn (Builder $q) => $q->where('log', 'webshop')),
-            'chatgpt' => Tab::make('ChatGPT')->modifyQueryUsing(fn (Builder $q) => $q->where('log', 'chatgpt')),
-            'rendszer' => Tab::make('Rendszer')->modifyQueryUsing(fn (Builder $q) => $q->where('log', 'rendszer')),
+            'felhasznalo' => Tab::make('Felhasználók')->modifyQueryUsing(fn (Builder $query) => $query->where('log', 'felhasznalo')),
+            'webshop' => Tab::make('Webshop')->modifyQueryUsing(fn (Builder $query) => $query->where('log', 'webshop')),
+            'chatgpt' => Tab::make('ChatGPT')->modifyQueryUsing(fn (Builder $query) => $query->where('log', 'chatgpt')),
+            'rendszer' => Tab::make('Rendszer')->modifyQueryUsing(fn (Builder $query) => $query->where('log', 'rendszer')),
         ];
     }
 }

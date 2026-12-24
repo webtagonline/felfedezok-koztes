@@ -29,7 +29,14 @@ class TortenesekTest extends TestCase
 
         $page = new Tortenesek;
 
-        foreach (['rendelesek' => '#23117', 'jelentkezesek' => 'Kis Anna', 'adatlapok' => 'Kis Anna', 'hirlevel' => 'anna@example.test'] as $tab => $expected) {
+        ShopOrder::create(['source_site' => 'explorersshop.hu', 'woo_order_id' => 501, 'number' => '501', 'person_id' => $person->id,
+            'status' => 'completed', 'kind' => 'shop', 'total' => 12900, 'ordered_at' => now(), 'items' => [['name' => 'Szárazzsák 20 l', 'quantity' => 1, 'total' => 12900]]]);
+
+        // A Rendelések fülön a túrás webshop rendelései, a bolt fülén az explorersshop.hu vásárlásai; jelentkezés-fül nincs.
+        $this->assertSame(['rendelesek', 'bolt', 'adatlapok', 'hirlevel'], array_keys($page = (new Tortenesek)->tabs()));
+        $this->assertStringContainsString('explorersshop.hu', $page['bolt'][0]);
+
+        foreach (['rendelesek' => '#23117', 'bolt' => 'Szárazzsák', 'adatlapok' => 'Kis Anna', 'hirlevel' => 'anna@example.test'] as $tab => $expected) {
             $page->tab = $tab;
             $rows = $page->rows();
             $this->assertNotEmpty($rows, $tab);
@@ -38,5 +45,8 @@ class TortenesekTest extends TestCase
         }
 
         $this->assertSame(1, $page->tabs()['rendelesek'][1]);
+        $this->assertSame(1, $page->tabs()['bolt'][1]);
+        $page->tab = 'rendelesek';
+        $this->assertStringNotContainsString('Szárazzsák', json_encode($page->rows(), JSON_UNESCAPED_UNICODE));
     }
 }

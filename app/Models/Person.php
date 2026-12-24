@@ -7,6 +7,7 @@ use App\Enums\Level;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 /** A vevő: egy személy egy rekord, kulcsa a kisbetűs e-mail-cím (összevonás után további címek: aliases). */
 class Person extends Model
@@ -49,6 +50,17 @@ class Person extends Model
     public function passes(): HasMany
     {
         return $this->hasMany(Pass::class);
+    }
+
+    /** A vendég túrabefizetései (a jelentkezésein keresztül); a visszatérítés negatív tétel. */
+    public function payments(): HasManyThrough
+    {
+        return $this->hasManyThrough(Payment::class, Registration::class);
+    }
+
+    public function shopOrders(): HasMany
+    {
+        return $this->hasMany(ShopOrder::class);
     }
 
     public function entitlements(): HasMany

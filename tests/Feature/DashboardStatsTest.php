@@ -236,6 +236,30 @@ class DashboardStatsTest extends TestCase
         $this->assertStringContainsString('search=23210', $order->url);
     }
 
+    public function test_guest_list_shows_lifetime_spending_and_sorts_by_it(): void
+    {
+        $this->seed(\Database\Seeders\DemoSeeder::class);
+        $office = User::where('role', UserRole::Iroda)->firstOrFail();
+        $this->actingAs($office->refresh());
+
+        $tour = Tour::create(['name' => 'Krk', 'type' => \App\Enums\TourType::Tura, 'status' => \App\Enums\TourStatus::Meghirdetett, 'start_date' => now()->addMonth()]);
+        $anna = Person::create(['email' => 'ltv.anna@example.test', 'last_name' => 'Költő', 'first_name' => 'Anna']);
+        $registration = $anna->registrations()->create(['tour_id' => $tour->id, 'status' => \App\Enums\RegistrationStatus::Eloleg]);
+        $registration->payments()->create(['type' => \App\Enums\PaymentType::Eloleg, 'gateway' => \App\Enums\PaymentGateway::Barion, 'amount' => 50000, 'paid_at' => now()]);
+        $registration->payments()->create(['type' => \App\Enums\PaymentType::Reszlet, 'gateway' => \App\Enums\PaymentGateway::Barion, 'amount' => 100000, 'paid_at' => now()]);
+        $registration->payments()->create(['type' => \App\Enums\PaymentType::Reszlet, 'gateway' => \App\Enums\PaymentGateway::Barion, 'amount' => -20000, 'paid_at' => now()]);
+        // Utalvány a webshopból (a vegyes rendelés túrán kívüli része), és egy törölt rendelés, ami nem számít.
+        $this->order('completed', 165000, now()->toDateTimeString(), null, ['person_id' => $anna->id, 'kind' => 'vegyes', 'shop_total' => 15000]);
+        $this->order('cancelled', 9000, null, now()->toDateTimeString(), ['person_id' => $anna->id, 'kind' => 'shop', 'shop_total' => 9000]);
+
+        Livewire::test(\App\Filament\Resources\People\Pages\ListPeople::class)
+            ->searchTable('ltv.anna')
+            ->assertCanSeeTableRecords([$anna])
+            ->assertSee(Money::huf(145000))
+            ->sortTable('osszes_koltes', 'desc')
+            ->assertSuccessful();
+    }
+
     public function test_duplicate_page_buttons_carry_the_ids_and_mark_distinct(): void
     {
         $this->seed(\Database\Seeders\DemoSeeder::class);

@@ -12,6 +12,7 @@ use App\Models\NewsletterSubscriber;
 use App\Models\Participant;
 use App\Models\Registration;
 use App\Models\ShopOrder;
+use App\Support\HidSites;
 use BackedEnum;
 use Filament\Pages\Page;
 use Illuminate\Support\Carbon;
@@ -52,8 +53,8 @@ class Tortenesek extends Page
         $since = now()->subDays(7);
 
         return [
-            'rendelesek' => ['Rendelések', ShopOrder::where('ordered_at', '>=', $since)->count()],
-            'jelentkezesek' => ['Jelentkezések', Registration::where('created_at', '>=', $since)->count()],
+            'rendelesek' => ['Rendelések', ShopOrder::whereNotIn('source_site', self::shopSites())->where('ordered_at', '>=', $since)->count()],
+            'bolt' => ['Bolt-vásárlások ('.implode(', ', self::shopSites()).')', ShopOrder::whereIn('source_site', self::shopSites())->where('ordered_at', '>=', $since)->count()],
             // Az adatlapnál a hozzá tartozó jelentkezés (rendelés) dátuma számít: az átvett régi adatlapok ne látsszanak frissnek.
             'adatlapok' => ['Adatlapok', Participant::whereHas('registration', fn ($q) => $q->where('created_at', '>=', $since))->count()],
             'hirlevel' => ['Hírlevél-feliratkozások', NewsletterSubscriber::where('subscribed_at', '>=', $since)->count()],
@@ -76,16 +77,25 @@ class Tortenesek extends Page
     public function rows(): array
     {
         return match ($this->tab) {
-            'jelentkezesek' => $this->registrations(),
+            'bolt' => $this->orders(self::shopSites()),
             'adatlapok' => $this->participants(),
             'hirlevel' => $this->subscribers(),
             default => $this->orders(),
         };
     }
 
-    private function orders(): array
+    /** A bolt (nem túrákat áruló, nem társoldal) webshopjai: jelenleg az explorersshop.hu. */
+    public static function shopSites(): array
     {
-        return ShopOrder::with('person')->orderByDesc('ordered_at')->limit(self::LIMIT)->get()
+        return array_keys(array_filter(HidSites::all(), fn ($site) => is_array($site) && empty($site['tours']) && empty($site['mirror'])));
+    }
+
+    /** A túrás webshop(ok) rendelései, vagy a megadott oldalaké (a bolt füle). */
+    private function orders(?array $sites = null): array
+    {
+        return ShopOrder::with('person')
+            ->when($sites !== null, fn ($query) => $query->whereIn('source_site', $sites), fn ($query) => $query->whereNotIn('source_site', self::shopSites()))
+            ->orderByDesc('ordered_at')->limit(self::LIMIT)->get()
             ->map(fn (ShopOrder $o) => [
                 'mikor' => $o->ordered_at,
                 'cim' => '#'.($o->number ?? $o->woo_order_id).' · '.($o->person?->full_name ?? '–'),
@@ -94,20 +104,6 @@ class Tortenesek extends Page
                 'cimke' => ['tura' => 'Túra', 'shop' => 'Termék', 'vegyes' => 'Túra + termék'][$o->kind] ?? $o->kind,
                 'allapot' => \App\Filament\Resources\ShopOrders\ShopOrderResource::STATUSES[$o->displayStatus()] ?? $o->status,
                 'osszeg' => (int) $o->total,
-            ])->all();
-    }
-
-    private function registrations(): array
-    {
-        return Registration::with(['person', 'tour'])->latest('created_at')->limit(self::LIMIT)->get()
-            ->map(fn (Registration $r) => [
-                'mikor' => $r->created_at,
-                'cim' => ($r->person?->full_name ?? '–').' · '.$r->headcount.' fő',
-                'link' => RegistrationResource::getUrl('edit', ['record' => $r->id]),
-                'reszlet' => $r->tour ? $r->tour->start_date?->format('Y.m.d.').' '.$r->tour->name : '–',
-                'cimke' => $r->source_channel,
-                'allapot' => $r->status?->getLabel(),
-                'osszeg' => $r->paidTotal(),
             ])->all();
     }
 

@@ -13,10 +13,11 @@ class ListShopOrders extends ListRecords
 
     public function getTabs(): array
     {
+        // A lekérdezést a Filament a paraméter neve szerint adja át: a neve csak „$query” lehet (más néven a fül hibát ad).
         return [
             'mind' => Tab::make('Mind'),
-            'tura' => Tab::make('Túrarendelések')->modifyQueryUsing(fn (Builder $q) => $q->whereIn('kind', ['tura', 'vegyes'])),
-            'shop' => Tab::make('Termékek (SHOP)')->modifyQueryUsing(fn (Builder $q) => $q->whereIn('kind', ['shop', 'vegyes'])),
+            'tura' => Tab::make('Túrarendelések')->modifyQueryUsing(fn (Builder $query) => $query->whereIn('kind', ['tura', 'vegyes'])),
+            'shop' => Tab::make('Termékek (SHOP)')->modifyQueryUsing(fn (Builder $query) => $query->whereIn('kind', ['shop', 'vegyes'])),
         ];
     }
 }

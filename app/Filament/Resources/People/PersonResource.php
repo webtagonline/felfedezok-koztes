@@ -10,6 +10,7 @@ use App\Filament\Resources\People\Pages\ListPeople;
 use App\Filament\Resources\People\RelationManagers\EntitlementsRelationManager;
 use App\Filament\Resources\People\RelationManagers\RegistrationsRelationManager;
 use App\Models\Person;
+use App\Support\Money;
 use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
@@ -99,7 +100,11 @@ class PersonResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn ($query) => $query->withCount('registrations'))
+            ->modifyQueryUsing(fn ($query) => $query
+                ->withCount('registrations')
+                // Összes költés: a túrabefizetések (visszatérítéssel csökkentve) és a webshopban vett egyéb termékek (utalvány, bérlet, felszerelés).
+                ->withSum('payments as tour_spent', 'amount')
+                ->withSum(['shopOrders as shop_spent' => fn ($q) => $q->whereIn('status', (array) config('hid.paid_statuses'))->where('currency', 'HUF')], 'shop_total'))
             ->defaultSort('last_name')
             ->columns([
                 TextColumn::make('last_name')->label('Név')
@@ -110,6 +115,10 @@ class PersonResource extends Resource
                 TextColumn::make('phone')->label('Telefon')->searchable()->placeholder('–'),
                 TextColumn::make('level')->label('Szint')->badge()->placeholder('–'),
                 TextColumn::make('registrations_count')->label('Jelentkezések')->sortable()->alignCenter(),
+                TextColumn::make('osszes_koltes')->label('Összes költés')->alignEnd()
+                    ->state(fn (Person $record) => Money::huf((int) $record->tour_spent + (int) round((float) $record->shop_spent)))
+                    ->tooltip('Túrabefizetések (a visszatérítésekkel csökkentve) és a webshopban vett egyéb termékek együtt')
+                    ->sortable(query: fn ($query, string $direction) => $query->orderByRaw('(COALESCE(tour_spent, 0) + COALESCE(shop_spent, 0)) '.($direction === 'desc' ? 'desc' : 'asc'))),
                 IconColumn::make('newsletter')->label('Hírlevél')->boolean(),
                 TextColumn::make('source_site')->label('Forrás')->toggleable(isToggledHiddenByDefault: true),
             ])

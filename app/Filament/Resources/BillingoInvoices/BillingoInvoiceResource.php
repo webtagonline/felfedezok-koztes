@@ -33,6 +33,12 @@ class BillingoInvoiceResource extends Resource
 
     protected static ?string $navigationLabel = 'Havi bevétel';
 
+    /** A menüben nem szerepel (a bevételt a vezérlőpult mutatja a webshop-rendelésekből); a címén továbbra is elérhető. */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
+
     public static function canCreate(): bool
     {
         return false;

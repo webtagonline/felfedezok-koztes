@@ -22,6 +22,12 @@ final class HidSites
         return $site !== null && isset($sites[$site]) && is_array($sites[$site]) ? $sites[$site] : null;
     }
 
+    /** A társoldalak (pl. az angol oldal): a termékeik a magyar túrák megjelenései, saját rendelésszámozással. */
+    public static function mirrors(): array
+    {
+        return array_keys(array_filter(self::all(), fn ($site) => is_array($site) && ! empty($site['mirror'])));
+    }
+
     public static function value(?string $site, string $key, mixed $default = null): mixed
     {
         return self::get($site)[$key] ?? $default;

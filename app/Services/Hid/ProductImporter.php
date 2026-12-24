@@ -6,6 +6,7 @@ use App\Enums\Level;
 use App\Enums\TourStatus;
 use App\Enums\TourType;
 use App\Models\Tour;
+use App\Models\TourPublication;
 use Illuminate\Support\Carbon;
 
 /**
@@ -62,8 +63,51 @@ class ProductImporter
             }
         }
 
+        // A fizetési változatok típusa: a készletküldés ebből tudja, melyik változat foglal helyet (a részlet nem).
+        if (array_key_exists('variations', $product)) {
+            $tour->woo_options = array_values(array_map(fn (array $variation) => [
+                'id' => (int) ($variation['id'] ?? 0),
+                'label' => (string) ($variation['label'] ?? ''),
+                'type' => TourMapper::paymentOption($variation['label'] ?? null) ?? 'teljes',
+            ], array_filter((array) $product['variations'], 'is_array')));
+        }
+
+        // A webshop közben maga is változtatta a készletet (rendelés): a köztes rendszer száma újra kimegy.
+        if ($tour->stock_pushed !== null) {
+            $actual = $this->managedStock($product);
+            if ($actual !== null && $actual !== (int) $tour->stock_pushed) {
+                $tour->stock_pushed = null;
+            }
+        }
+
         $tour->save();
 
+        // Fent van a társoldalon, és változott a magyar termék tartalma: a dátum és a képek átvezetése esedékes.
+        if (isset($product['content_hash'])) {
+            TourPublication::where('source_site', $site)
+                ->where('source_product_id', (int) $product['id'])
+                ->whereNotNull('remote_product_id')
+                ->where(fn ($query) => $query->whereNull('seen_hash')->orWhere('seen_hash', '!=', (string) $product['content_hash']))
+                ->update(['needs_sync' => true]);
+        }
+
         return $tour;
+    }
+
+    /** A webshopban számszerűen kezelt készlet (terméken vagy az első helyet foglaló változaton); null, ha nincs ilyen. */
+    private function managedStock(array $product): ?int
+    {
+        if (! empty($product['manage_stock']) && is_numeric($product['stock_quantity'] ?? null)) {
+            return (int) $product['stock_quantity'];
+        }
+
+        foreach ((array) ($product['variations'] ?? []) as $variation) {
+            if (is_array($variation) && is_numeric($variation['stock_quantity'] ?? null)
+                && (TourMapper::paymentOption($variation['label'] ?? null) ?? 'teljes') !== 'reszlet') {
+                return (int) $variation['stock_quantity'];
+            }
+        }
+
+        return null;
     }
 }

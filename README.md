@@ -117,6 +117,36 @@ Mi honnan jön:
 - **bérlet**: a bérlettermék rendelése; minden más (felszerelés, explorersshop.hu) a Webshop-rendelések közé kerül.
 - **hírlevél**: Mailster-listák, -feliratkozók, -kampányok eredményekkel (csak megtekintés); az ügyfél hírlevél-jelzője a feliratkozásból frissül.
 
+## Angol oldal és közös helykezelés
+
+Az explorerskayaking.com a felfedezok.hu túráinak angol változatát árulja; a kettőt a köztes rendszer köti össze
+(részletek és a bővítmény kapcsolói: `bridge/README.md`).
+
+Beállítás:
+1. Az angol oldalra is felkerül a `felfedezok-hid` bővítmény (azonosító: `explorerskayaking.com`, saját titkos kulcs).
+2. `.env`: `HID_EXPLORERSKAYAKING_SECRET=…` és `OPENAI_API_KEY=…` (a fordítás díját az OpenAI fogyasztás szerint számlázza,
+   a ChatGPT-előfizetés nem fedezi). A modell: `OPENAI_MODEL`.
+3. A bővítményben a kívánt funkciók bekapcsolása: a magyar oldalon „Túrák továbbküldése fordításra”, az angolon
+   „Lefordított túrák fogadása”; a közös helykezeléshez mindkettőn „Szabad helyek lekérdezése rendeléskor”.
+4. A készlet visszaírásához (nem kötelező): `HID_FELFEDEZOK_PUSH_STOCK=true`, `HID_EXPLORERSKAYAKING_PUSH_STOCK=true`, és a
+   bővítményben „Készlet módosítása a köztes rendszerből”.
+
+Működés:
+- **Fordítás**: a magyar termék szerkesztőjéből indul („Küldés fordításra”). A `hid:forditas` percenként feldolgozza a sort:
+  lefordítja, vázlatként és ár nélkül feltölti, és a két termék szerkesztőjét összelinkeli. A szöveg és az EUR-ár az angol
+  oldalon szerkeszthető, a köztes rendszer nem írja felül. A dátum és a képek követik a magyart. A hangnem és a szószedet:
+  `resources/forditas/hangnem.md`, `szoszedet.md`. A túra adatlapján az „Angol oldal” rész mutatja az állapotot.
+- **Közös helykezelés**: szabad hely = maximális létszám − helyet foglaló jelentkezések − a pénztárban zárolt helyek
+  (`HID_HOLD_MINUTES`, alapból 30 perc). Csak azoknál a túráknál él, ahol a maximális létszám meg van adva. Az előleg és a
+  teljes díj foglal helyet, a további részlet nem. Túlfoglalásnál (pl. ellenőrzés nélkül átengedett rendelés) teendő készül.
+- **Angol rendelések**: ugyanabba a túrába kerülnek jelentkezésként; az EUR-befizetés forintra váltva, az eredeti összeggel és
+  árfolyammal (ha a napra nincs árfolyam: `FELFEDEZOK_EUR_ARFOLYAM`, a befizetés megjegyzésében jelölve).
+- `hid:keszlet` percenként kiküldi a megváltozott szabad helyszámot (ahol be van kapcsolva), félóránként mindet újra.
+
+## Tesztek
+
+`php artisan test` (SQLite, memóriában). A GitHubon minden feltöltésnél lefutnak, MySQL-en is (`.github/workflows/tests.yml`).
+
 ## Kétlépcsős azonosítás
 
 Mindkét felületen (iroda, túravezetők) kötelező a kétlépcsős azonosítás hitelesítő alkalmazással

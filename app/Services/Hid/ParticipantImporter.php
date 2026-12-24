@@ -2,6 +2,7 @@
 
 namespace App\Services\Hid;
 
+use App\Support\HidSites;
 use App\Models\Participant;
 use App\Models\Payment;
 use App\Models\Person;
@@ -74,7 +75,9 @@ class ParticipantImporter
         $orderId = (int) ($row['rendelesszam'] ?? 0);
         $productId = (int) ($row['termekszam'] ?? 0);
 
+        // Az adatlapok a magyar oldal rendeléseihez tartoznak; a társoldal rendelésszámai ezekkel ütközhetnek, azok kimaradnak.
         $payment = Payment::where('woo_order_id', $orderId)
+            ->whereNotIn('source_site', HidSites::mirrors())
             ->whereHas('registration.tour', fn ($q) => $q->where('woo_product_id', $productId))
             ->first();
 
@@ -84,7 +87,8 @@ class ParticipantImporter
 
         // A termékszám nem egyezik (pl. változat-azonosító áll benne), de a rendelésben csak egy túra van: az az.
         if ($orderId > 0) {
-            $registrationIds = Payment::where('woo_order_id', $orderId)->whereNotNull('registration_id')->distinct()->pluck('registration_id');
+            $registrationIds = Payment::where('woo_order_id', $orderId)->whereNotIn('source_site', HidSites::mirrors())
+                ->whereNotNull('registration_id')->distinct()->pluck('registration_id');
             if ($registrationIds->count() === 1) {
                 return Registration::find($registrationIds->first());
             }

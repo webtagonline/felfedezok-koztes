@@ -5,7 +5,8 @@ if (! defined('ABSPATH')) {
 }
 
 /**
- * Az adatok egységes alakja, ahogy a köztes rendszer kapja. Csak olvas; az oldalon semmit nem változtat.
+ * Az adatok egységes alakja, ahogy a köztes rendszer kapja. Csak olvas; az oldalon semmit nem változtat
+ * (az írás külön osztályban van: FZHID_Writer, és csak bekapcsolt funkcióval él).
  * Minden lista oldalakra bontva jön: data, page, per_page, total, total_pages, server_time.
  */
 class FZHID_Exporter
@@ -129,8 +130,12 @@ class FZHID_Exporter
                     'label'          => wc_get_formatted_variation($variation, true, false, false),
                     'price'          => $variation->get_price(),
                     'regular_price'  => $variation->get_regular_price(),
-                    'stock_quantity' => $variation->get_stock_quantity(),
+                    // Csak akkor szám, ha a változat maga kezeli a készletét (nem a terméktől örökli).
+                    'stock_quantity' => $variation->get_manage_stock() === true ? $variation->get_stock_quantity() : null,
+                    'stock_status'   => $variation->get_stock_status(),
                     'status'         => $variation->get_status(),
+                    // A társoldalra feltöltött változat típusa (eloleg / reszlet / teljes); a saját termékeknél üres.
+                    'payment_type'   => (string) $variation->get_meta('_fzhid_payment_type'),
                 ];
             }
         }
@@ -154,7 +159,87 @@ class FZHID_Exporter
             'date_created'   => self::date($product->get_date_created()),
             'date_modified'  => self::date($product->get_date_modified()),
             'variations'     => $variations,
+            // Lenyomatok: a köztes rendszer ebből látja, hogy a szöveg vagy a képek változtak-e (a készlet nem számít bele).
+            'text_hash'      => self::text_hash($product),
+            'content_hash'   => md5(self::text_hash($product) . '|' . $product->get_image_id() . '|' . implode(',', $product->get_gallery_image_ids())),
+            // Ha ez a termék a társoldal túrájának lefordított változata: a forrása.
+            'source'         => $product->get_meta('_fzhid_source_id') ? [
+                'site'       => (string) $product->get_meta('_fzhid_source_site'),
+                'product_id' => (int) $product->get_meta('_fzhid_source_id'),
+            ] : null,
         ];
+    }
+
+    private static function text_hash(WC_Product $product)
+    {
+        return md5($product->get_name() . '|' . $product->get_description() . '|' . $product->get_short_description());
+    }
+
+    /**
+     * Egy termék minden adata a fordításhoz: leírások, képek (teljes méretű címmel), a változatokat adó jellemzők
+     * és a keresőoptimalizáló bővítmény címe / leírása.
+     */
+    public static function product_full($product_id)
+    {
+        $product = function_exists('wc_get_product') ? wc_get_product((int) $product_id) : null;
+        if (! $product || $product->is_type('variation')) {
+            return new WP_Error('fzhid_not_found', 'Nincs ilyen termék.', ['status' => 404]);
+        }
+
+        $data = self::product($product);
+        $data['description'] = $product->get_description();
+        $data['short_description'] = $product->get_short_description();
+        $data['edit_url'] = admin_url('post.php?post=' . $product->get_id() . '&action=edit');
+
+        // A változatokat adó jellemzők, olvasható nevekkel (a változat „attributes” mezője ezek kulcsaira hivatkozik).
+        $attributes = [];
+        foreach ($product->get_attributes() as $attribute) {
+            if (! $attribute instanceof WC_Product_Attribute || ! $attribute->get_variation()) {
+                continue;
+            }
+
+            $options = [];
+            if ($attribute->is_taxonomy()) {
+                foreach ($attribute->get_terms() ?: [] as $term) {
+                    $options[] = ['key' => $term->slug, 'label' => $term->name];
+                }
+            } else {
+                foreach ($attribute->get_options() as $option) {
+                    $options[] = ['key' => (string) $option, 'label' => (string) $option];
+                }
+            }
+
+            $attributes[] = [
+                'key'     => sanitize_title($attribute->get_name()),
+                'name'    => wc_attribute_label($attribute->get_name(), $product),
+                'options' => $options,
+            ];
+        }
+        $data['attributes'] = $attributes;
+
+        $images = [];
+        $image_ids = array_values(array_unique(array_filter(array_merge([(int) $product->get_image_id()], array_map('intval', $product->get_gallery_image_ids())))));
+        foreach ($image_ids as $image_id) {
+            $url = wp_get_attachment_url($image_id);
+            if (! $url) {
+                continue;
+            }
+            $images[] = [
+                'id'       => $image_id,
+                'url'      => $url,
+                'alt'      => (string) get_post_meta($image_id, '_wp_attachment_image_alt', true),
+                'featured' => $image_id === (int) $product->get_image_id(),
+            ];
+        }
+        $data['images'] = $images;
+
+        $id = $product->get_id();
+        $data['seo'] = [
+            'title'       => (string) (get_post_meta($id, '_yoast_wpseo_title', true) ?: get_post_meta($id, 'rank_math_title', true)),
+            'description' => (string) (get_post_meta($id, '_yoast_wpseo_metadesc', true) ?: get_post_meta($id, 'rank_math_description', true)),
+        ];
+
+        return $data;
     }
 
     /* ---------- Rendelések ---------- */
@@ -214,6 +299,8 @@ class FZHID_Exporter
                 'id'           => (int) $item_id,
                 'product_id'   => (int) $item->get_product_id(),
                 'variation_id' => (int) $item->get_variation_id(),
+                // A társoldalra feltöltött változat típusa (eloleg / reszlet / teljes); a saját termékeknél üres.
+                'payment_type' => $item->get_variation_id() ? (string) get_post_meta($item->get_variation_id(), '_fzhid_payment_type', true) : '',
                 'name'         => $item->get_name(),
                 'quantity'     => (int) $item->get_quantity(),
                 'subtotal'     => (float) $item->get_subtotal(),
@@ -272,6 +359,9 @@ class FZHID_Exporter
                 'country'    => $order->get_billing_country(),
             ],
             'coupons'              => array_values($order->get_coupon_codes()),
+            // Közös helykezelés: a pénztárban kapott zárolás azonosítója, vagy az, hogy ellenőrzés nélkül ment át.
+            'hid_hold'             => (string) $order->get_meta('_fzhid_hold'),
+            'hid_unchecked'        => (bool) $order->get_meta('_fzhid_unchecked'),
             'items'                => $items,
             'refunds'              => $refunds,
             'invoice_meta'         => $invoice_meta,

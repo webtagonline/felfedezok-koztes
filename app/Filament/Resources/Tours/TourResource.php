@@ -27,6 +27,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -123,6 +124,34 @@ class TourResource extends Resource
                     TextInput::make('transfer_drivers')->label('Sofőrök')->placeholder('pl. Zoli, Orsi'),
                     TextInput::make('accommodation_price')->label('Szállás ára / fő')->numeric()->suffix('Ft'),
                     Select::make('accommodation_pay_mode')->label('Szállás fizetése')->options(PayMode::class),
+                ]),
+
+            // Az angol oldalra (explorerskayaking.com) feltöltött változat: a szöveget és az EUR-árat ott szerkesztik.
+            Section::make('Angol oldal')
+                ->visible(fn (?Tour $record) => (bool) $record?->publications()->exists())
+                ->columns(3)
+                ->schema([
+                    TextEntry::make('angol_allapot')->label('Állapot')
+                        ->state(fn (?Tour $record) => $record?->publications->first()?->label()),
+                    TextEntry::make('angol_szerkesztes')->label('Angol termék')
+                        ->state(fn (?Tour $record) => $record?->publications->first()?->edit_url ? 'Megnyitás szerkesztésre' : null)
+                        ->url(fn (?Tour $record) => $record?->publications->first()?->edit_url, shouldOpenInNewTab: true)
+                        ->placeholder('Még nincs fent'),
+                    TextEntry::make('angol_forditva')->label('Lefordítva')
+                        ->state(fn (?Tour $record) => $record?->publications->first()?->translated_at?->format('Y. m. d. H:i'))
+                        ->placeholder('–'),
+                    TextEntry::make('angol_megjegyzes')->label('Megjegyzés')
+                        ->state(function (?Tour $record) {
+                            $publication = $record?->publications->first();
+
+                            return collect([
+                                $publication?->status === \App\Models\TourPublication::HIBA ? 'Hiba: '.$publication->error : null,
+                                $publication?->source_changed ? 'A magyar leírás megváltozott a fordítás óta.' : null,
+                                ...($publication?->warnings ?? []),
+                            ])->filter()->implode(' · ') ?: null;
+                        })
+                        ->placeholder('–')
+                        ->columnSpanFull(),
                 ]),
 
             Section::make('Egyéb')

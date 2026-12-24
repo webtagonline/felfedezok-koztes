@@ -141,6 +141,12 @@ class FZHID_Events
         $queue = array_slice(array_values($unique), -self::QUEUE_LIMIT);
         update_option(self::QUEUE_OPTION, $queue, false);
 
+        // Ha a köztes rendszer az imént nem válaszolt (a pénztár helyellenőrzése jelezte), most nem próbálkozunk:
+        // az értesítés a sorban marad, a WP-cron öt percen belül újraküldi.
+        if (get_transient('fzhid_koztes_down')) {
+            return;
+        }
+
         // A látogató már megkapta az oldalt, ezután küldünk (PHP-FPM és LiteSpeed alatt is).
         if (function_exists('fastcgi_finish_request')) {
             fastcgi_finish_request();

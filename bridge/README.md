@@ -1,8 +1,11 @@
 # felfedezok-hid – összekötő bővítmény
 
-WordPress-bővítmény a felfedezok.hu és az explorersshop.hu webshopra. A köztes rendszer ezen keresztül veszi át
-automatikusan a túrákat, rendeléseket és befizetéseket, a résztvevői adatlapokat (`rendeles` tábla), a vásárlókat
-és a Mailster-adatokat (listák, feliratkozók, kampányok). A meglévő functions.php-kódhoz nem nyúl, az oldalon semmit nem módosít.
+WordPress-bővítmény a felfedezok.hu, az explorersshop.hu és az explorerskayaking.com webshopra. A köztes rendszer ezen
+keresztül veszi át automatikusan a túrákat, rendeléseket és befizetéseket, a résztvevői adatlapokat (`rendeles` tábla),
+a vásárlókat és a Mailster-adatokat (listák, feliratkozók, kampányok). A meglévő functions.php-kódhoz nem nyúl.
+
+Alapállapotban az oldalon semmit nem módosít: csak olvasható. Az 1.1-es verziótól négy, **egyenként kapcsolható** funkció
+tud ennél többet (lásd „Kapcsolható funkciók”); mind kikapcsolva települ.
 
 ## Hogyan működik
 
@@ -19,7 +22,40 @@ automatikusan a túrákat, rendeléseket és befizetéseket, a résztvevői adat
 Mindkét irányban HMAC-SHA256 aláírás védi a kéréseket (közös titkos kulcs, legfeljebb 5 perces időbélyeg).
 A végpontok aláírás nélkül bejelentkezett WordPress-felhasználónak sem adnak adatot.
 
-## Végpontok (csak olvasás)
+## Kapcsolható funkciók (1.1)
+
+WooCommerce > Felfedezők híd, mind külön pipa, alapból kikapcsolva. A `wp-config.php`-ban rögzíthetők is
+(`define('FZHID_STOCK_CHECK', false);` stb.), akkor a felületen nem állíthatók.
+
+| Funkció | Hol kell | Mit csinál |
+|---|---|---|
+| **Szabad helyek lekérdezése rendeléskor** (`stock_check`) | magyar és angol oldal | A megrendelés gombnál megkérdezi a köztes rendszert, van-e hely, és a fizetés idejére (30 perc) zárolja. Ha nincs elég hely, a vevő még fizetés előtt üzenetet kap. |
+| **Készlet módosítása a köztes rendszerből** (`stock_write`) | magyar és angol oldal | A köztes rendszer a túratermékek készletét a közös szabad helyszámra állítja (betelt túra: „elfogyott”; a további részlet fizethető marad). Más termékhez nem nyúl. |
+| **Túrák továbbküldése fordításra** (`translate`) | magyar oldal | A termék szerkesztőjében „Angol változat” doboz: „Küldés fordításra”, állapot, és ha elkészült, link az angol termék szerkesztőjére. A terméklistában tömeges művelet is. |
+| **Lefordított túrák fogadása** (`receive`) | angol oldal | A köztes rendszer vázlatként, **ár nélkül** létrehozza a lefordított túrát (szöveg, képek, változatok). A terméken „Eredeti túra” doboz, link vissza a magyar termékre. |
+
+**Ha a köztes rendszer nem érhető el** (hiba, időtúllépés 3 mp után): a rendelés **átmegy**, a rendelésre megjegyzés kerül,
+és figyelmeztető e-mail megy a beállított címre (üresen az oldal admin címére). A következő egy percben a bővítmény nem
+próbálkozik újra, hogy a pénztár ne lassuljon.
+
+**Fordítás menete.** Magyar szerkesztő → „Küldés fordításra” → a köztes rendszer sorba teszi, percenként feldolgozza
+(`hid:forditas`): lekéri a teljes terméket, az OpenAI-jal lefordítja (hangnem és szószedet: `resources/forditas/`),
+és vázlatként feltölti az angol oldalra. Az angol oldal visszaadja a termék szerkesztőlinkjét, ezt a köztes rendszer
+visszaküldi a magyar oldalnak. Ezután:
+- a **szöveget és az EUR-árat az angol oldalon szerkesztik**; a köztes rendszer a címhez, a leíráshoz, az árhoz és a
+  közzétételhez többé nem nyúl (csak külön megerősített „Újrafordítás”-nál írja felül a szöveget, az árat akkor sem);
+- a **dátum és a képek** maguktól követik a magyar terméket; ha a magyar szöveg változott, az angol terméken jelzés látszik;
+- az angol oldal **rendelései** ugyanabba a túrába kerülnek, mint a magyaréi (euróban, forintra váltva).
+
+További beállítások ugyanott: figyelmeztető e-mail címe; a társoldal címe (a linkek és az átvett képek csak erről a
+címről fogadhatók el); a fogadott túrák termékkategóriája; a túra dátumának megjelenítése a termékoldalon
+(a fogadott túrák címében nincs dátum, shortcode is van: `[fzhid_tour_date]`).
+
+A köztes rendszer oldalán: `.env` → `HID_EXPLORERSKAYAKING_SECRET`, `OPENAI_API_KEY`, és ha a készletet is írja:
+`HID_FELFEDEZOK_PUSH_STOCK=true` / `HID_EXPLORERSKAYAKING_PUSH_STOCK=true`. A közös helykezelés csak azoknál a túráknál
+él, amelyeknek a köztes rendszerben meg van adva a **maximális létszáma**; a többinél a webshop saját készlete dönt.
+
+## Végpontok (olvasás)
 
 | Útvonal | Tartalom |
 |---|---|
@@ -29,6 +65,18 @@ A végpontok aláírás nélkül bejelentkezett WordPress-felhasználónak sem a
 | `/participants` | a `rendeles` tábla sorai (`after_id`, `ids`, `order_ids`) |
 | `/customers` | WordPress-vásárlók |
 | `/mailster/lists`, `/mailster/subscribers`, `/mailster/campaigns` | Mailster-adatok, kampánystatisztika |
+| `/products/{id}/full` | egy termék teljes tartalma a fordításhoz (leírás, képek, választók, változatok) |
+
+Írás (POST, csak ha a hozzá tartozó funkció be van kapcsolva; különben 403):
+
+| Útvonal | Funkció | Tartalom |
+|---|---|---|
+| `/products` | `receive` | lefordított túra létrehozása vázlatként / dátum és képek frissítése |
+| `/stock` | `stock_write` | túratermékek készlete a szabad helyek számára |
+| `/links` | `translate` | a társoldali termék linkje és a fordítás állapota a szerkesztőbe |
+
+A bővítmény hívásai a köztes rendszer felé (aláírva): `/api/hid/events`, `/api/hid/seats/hold`, `/api/hid/seats/release`,
+`/api/hid/translate`.
 
 ## Telepítés
 
@@ -36,10 +84,10 @@ A végpontok aláírás nélkül bejelentkezett WordPress-felhasználónak sem a
 (pl. `/home/felfedezok/public_html/wp-content/plugins`) megadása után a `deploy.sh` minden frissítéskor bemásolja.
 Első alkalommal a WordPressben be kell kapcsolni.
 
-**explorersshop.hu** (másik szerver): a `felfedezok-hid.zip` feltöltése a Bővítmények > Új hozzáadása > Bővítmény feltöltése menüben.
+**explorersshop.hu, explorerskayaking.com** (másik szerver): a `felfedezok-hid.zip` feltöltése a Bővítmények > Új hozzáadása > Bővítmény feltöltése menüben.
 
-Beállítás mindkét oldalon: WooCommerce > Felfedezők híd
+Beállítás minden oldalon: WooCommerce > Felfedezők híd
 - a köztes rendszer címe: `https://kikoto.felfedezok.hu`
-- az oldal azonosítója: `felfedezok.hu` / `explorersshop.hu`
+- az oldal azonosítója: `felfedezok.hu` / `explorersshop.hu` / `explorerskayaking.com`
 - a közös titkos kulcs (vagy a wp-config.php-ban: `define('FZHID_SECRET', '…');`)
 - „Azonnali értesítés” bekapcsolva, majd „Kapcsolat tesztelése”.

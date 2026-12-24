@@ -243,6 +243,11 @@ class SyncService
 
     public function fetchProduct(int $productId): ?Tour
     {
+        // Csak a túrákat áruló oldal termékeiből lesz túra (a társoldalé a magyar túra megjelenése, a bolté SHOP-termék).
+        if (! HidSites::value($this->client->site, 'tours')) {
+            return null;
+        }
+
         foreach ($this->client->byIds('/products', [$productId]) as $product) {
             $tour = Activity::asWebshop($this->client->site, fn () => $this->products->import($product, $this->client->site));
             Activity::received($this->client->site, 'product', (int) $product['id'], $product, $tour);
@@ -256,6 +261,20 @@ class SyncService
     public function fetchProducts(array $ids): int
     {
         $count = 0;
+
+        if (! HidSites::value($this->client->site, 'tours')) {
+            // Társoldal: a termék a magyar túra megjelenése – az állapota (vázlat / közzétéve) és a linkje frissül.
+            if (HidSites::value($this->client->site, 'mirror')) {
+                $publisher = new TourPublisher;
+                foreach ($this->client->byIds('/products', $ids) as $product) {
+                    $publisher->noteRemoteProduct($this->client->site, $product);
+                    $count++;
+                }
+            }
+
+            return $count;
+        }
+
         foreach ($this->client->byIds('/products', $ids) as $product) {
             $tour = Activity::asWebshop($this->client->site, fn () => $this->products->import($product, $this->client->site));
             Activity::received($this->client->site, 'product', (int) $product['id'], $product, $tour);

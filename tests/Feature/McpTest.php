@@ -252,7 +252,7 @@ class McpTest extends TestCase
         $this->assertSame(TourStatus::Tervezett, $tour->status);
         $this->assertNull($tour->woo_product_id);
 
-        $created = ActivityLog::where('event', 'created')->where('subject_id', $tour->id)->first();
+        $created = ActivityLog::where('event', 'created')->where('subject_type', $tour->getMorphClass())->where('subject_id', $tour->id)->first();
         $this->assertSame('chatgpt', $created->log);
         $this->assertSame($user->id, $created->causer_id);
         $this->assertSame('Orsi (ChatGPT)', $created->causer_name);

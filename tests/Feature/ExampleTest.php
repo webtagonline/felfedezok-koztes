@@ -133,12 +133,13 @@ class ExampleTest extends TestCase
     {
         $user->forceFill(['app_authentication_secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'])->save();
 
-        return $user;
+        // Az adatbázis alapértékei (pl. aktív = igen) a létrehozott példányon is szerepeljenek, mint belépéskor.
+        return $user->refresh();
     }
 
     public function test_user_without_two_factor_is_sent_to_set_it_up(): void
     {
-        $office = User::create(['name' => 'Új', 'email' => 'uj@example.test', 'password' => 'x', 'role' => UserRole::Iroda]);
+        $office = User::create(['name' => 'Új', 'email' => 'uj@example.test', 'password' => 'x', 'role' => UserRole::Iroda])->refresh();
 
         $this->actingAs($office)->get('/tours')->assertRedirect();
     }

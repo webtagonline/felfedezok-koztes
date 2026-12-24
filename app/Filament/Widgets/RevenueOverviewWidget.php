@@ -37,15 +37,19 @@ class RevenueOverviewWidget extends StatsOverviewWidget
         $tourSites = array_keys(array_filter(HidSites::all(), fn ($site) => is_array($site) && ! empty($site['tours'])));
         $shopSites = ['explorersshop.hu'];
 
-        // [címke, az időszak kezdete idén, ugyanez tavaly, „eddig” tavaly]
+        // A tavalyi összehasonlítás a WooCommerce „vs. Előző év” nézetét követi: ugyanazok a naptári napok egy évvel korábban,
+        // a mai nap tavalyi párja egész nappal számít (pl. dec. 21–24. ↔ tavaly dec. 21–24.).
+        $lastTo = $now->copy()->subYearNoOverflow()->endOfDay();
+
+        // [címke, az időszak kezdete idén, ugyanez tavaly]
         $periods = [
-            'Eheti bevétel' => [$now->copy()->startOfWeek(), $now->copy()->startOfWeek()->subWeeks(52), $now->copy()->subWeeks(52)],
-            'Ehavi bevétel' => [$now->copy()->startOfMonth(), $now->copy()->subYearNoOverflow()->startOfMonth(), $now->copy()->subYearNoOverflow()],
-            'Idei bevétel' => [$now->copy()->startOfYear(), $now->copy()->subYearNoOverflow()->startOfYear(), $now->copy()->subYearNoOverflow()],
+            'Eheti bevétel' => [$now->copy()->startOfWeek(), $now->copy()->startOfWeek()->subYearNoOverflow()],
+            'Ehavi bevétel' => [$now->copy()->startOfMonth(), $now->copy()->startOfMonth()->subYearNoOverflow()],
+            'Idei bevétel' => [$now->copy()->startOfYear(), $now->copy()->startOfYear()->subYearNoOverflow()],
         ];
 
         $stats = [];
-        foreach ($periods as $label => [$from, $lastFrom, $lastTo]) {
+        foreach ($periods as $label => [$from, $lastFrom]) {
             $stats[] = $this->compared(
                 $label,
                 $this->revenue($tourSites, $from, $now),
@@ -56,8 +60,8 @@ class RevenueOverviewWidget extends StatsOverviewWidget
         }
 
         $monthFrom = $now->copy()->startOfMonth();
-        $lastMonthFrom = $now->copy()->subYearNoOverflow()->startOfMonth();
-        $lastMonthTo = $now->copy()->subYearNoOverflow();
+        $lastMonthFrom = $now->copy()->startOfMonth()->subYearNoOverflow();
+        $lastMonthTo = $lastTo;
 
         $stats[] = $this->compared(
             'Ehavi eladott túrahelyek',

@@ -24,6 +24,9 @@ class EventProcessor
         $sync = SyncService::forSite($site);
         $done = [];
 
+        // Ami eddig a pillanatig beérkezett: a mostani lekérés ezeknek a változását már tartalmazza.
+        $cutoff = (int) HidEvent::where('source_site', $site)->max('id');
+
         // Előbb a termékek és a rendelések, hogy a résztvevők már meglévő jelentkezéshez kerüljenek.
         $order = ['product', 'order', 'participants_of_order', 'participant', 'subscriber', 'campaign'];
 
@@ -46,6 +49,18 @@ class EventProcessor
                 };
 
                 HidEvent::whereIn('id', $group->pluck('id'))->update(['status' => 'done', 'processed_at' => now(), 'error' => null]);
+
+                // Ugyanezekre a tételekre sorban álló további értesítések is elintézettek (pl. egy termék naponta többször jelez):
+                // így a felgyűlt sor nem tartja fel a friss rendelések értesítéseit.
+                foreach (array_chunk($ids, 500) as $chunk) {
+                    HidEvent::where('source_site', $site)
+                        ->where('event', $type)
+                        ->where('status', 'pending')
+                        ->where('id', '<=', $cutoff)
+                        ->whereIn('object_id', $chunk)
+                        ->update(['status' => 'done', 'processed_at' => now()]);
+                }
+
                 $done[$type] = count($ids);
             } catch (Throwable $e) {
                 HidEvent::whereIn('id', $group->pluck('id'))->update([

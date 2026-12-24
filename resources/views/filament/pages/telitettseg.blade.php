@@ -23,14 +23,14 @@
     @else
         {{-- Túránként egy kártya, egymás alatt: balra a túra és a létszám, jobbra a résztvevők több hasábban. --}}
         <div style="display:flex; flex-direction:column; gap:14px;">
-            @php($lastMonth = null)
+            @php $lastMonth = null; @endphp
             @foreach ($columns as $col)
                 @php
                     $bg = $col['ok'] ? '#e6f8ef' : '#fff0f2';
                     $fg = $col['ok'] ? '#05a660' : '#f9001f';
                 @endphp
                 @if ($col['month'] !== $lastMonth)
-                    @php($lastMonth = $col['month'])
+                    @php $lastMonth = $col['month']; @endphp
                     <div class="fz-muted" style="font-size:13px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; margin:6px 4px -4px;">{{ $col['month'] }}</div>
                 @endif
                 <div class="fz-card" style="display:flex; flex-wrap:wrap; overflow:hidden;">

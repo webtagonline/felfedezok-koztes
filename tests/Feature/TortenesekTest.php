@@ -33,8 +33,8 @@ class TortenesekTest extends TestCase
             'status' => 'completed', 'kind' => 'shop', 'total' => 12900, 'ordered_at' => now(), 'items' => [['name' => 'Szárazzsák 20 l', 'quantity' => 1, 'total' => 12900]]]);
 
         // A Rendelések fülön a túrás webshop rendelései, a bolt fülén az explorersshop.hu vásárlásai; jelentkezés-fül nincs.
-        $this->assertSame(['rendelesek', 'bolt', 'adatlapok', 'hirlevel'], array_keys($page = (new Tortenesek)->tabs()));
-        $this->assertStringContainsString('explorersshop.hu', $page['bolt'][0]);
+        $this->assertSame(['rendelesek', 'bolt', 'adatlapok', 'hirlevel'], array_keys($tabs = $page->tabs()));
+        $this->assertStringContainsString('explorersshop.hu', $tabs['bolt'][0]);
 
         foreach (['rendelesek' => '#23117', 'bolt' => 'Szárazzsák', 'adatlapok' => 'Kis Anna', 'hirlevel' => 'anna@example.test'] as $tab => $expected) {
             $page->tab = $tab;

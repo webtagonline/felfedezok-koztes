@@ -205,7 +205,7 @@ class EnglishSiteTest extends TestCase
         $headers = [
             'X-Hid-Site' => $site,
             'X-Hid-Timestamp' => (string) $timestamp,
-            'X-Hid-Signature' => Signature::sign('POST', $signedPath ?? $path, [], $timestamp, $body, config('hid.sites')[$site]['secret']),
+            'X-Hid-Signature' => Signature::sign('POST', $signedPath ?? $path, [], $timestamp, $body, config('hid.sites')[$site]['secret'] ?? 'ismeretlen'),
             'Content-Type' => 'application/json',
             'Accept' => 'application/json',
         ];

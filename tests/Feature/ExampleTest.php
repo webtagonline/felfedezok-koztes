@@ -76,7 +76,8 @@ class ExampleTest extends TestCase
 
         $this->actingAs($guide)->get('/')->assertForbidden();
         $this->actingAs($office)->get('/')->assertOk();
-        $this->actingAs($guide)->get('/tv')->assertOk();
+        // A túravezetői felületnek nincs külön kezdőlapja: a „Túráim” listára visz.
+        $this->actingAs($guide)->followingRedirects()->get('/tv')->assertOk();
     }
 
     public function test_office_pages_render(): void

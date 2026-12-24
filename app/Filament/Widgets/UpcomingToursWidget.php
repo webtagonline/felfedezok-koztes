@@ -31,8 +31,10 @@ class UpcomingToursWidget extends TableWidget
                 ->limit(5))
             ->paginated(false)
             ->columns([
-                TextColumn::make('start_date')->label('Kezdés')->date('Y.m.d.'),
-                TextColumn::make('name')->label('Túra')->wrap()
+                // A kezdőnap és a túravezetők a név alatt: a keskenyebb (bal oldali) dobozban így fér ki minden.
+                TextColumn::make('name')->label('Túra')->wrap()->weight('bold')
+                    ->description(fn (Tour $record) => $record->start_date?->format('Y.m.d.').' · '
+                        .($record->guides->isNotEmpty() ? $record->guides->pluck('name')->implode(', ') : 'nincs túravezető kijelölve'))
                     ->url(fn (Tour $record) => TourResource::getUrl('edit', ['record' => $record])),
                 TextColumn::make('helyek')->label('Foglalt / összes hely')
                     ->state(fn (Tour $record) => $record->capacity_max !== null
@@ -55,7 +57,6 @@ class UpcomingToursWidget extends TableWidget
                     ->url(fn (Tour $record) => self::missingForms($record) > 0
                         ? RegistrationResource::getUrl('index', ['tour' => $record->getKey(), 'filters' => ['hianyzo_adatlap' => ['isActive' => 1]]])
                         : TourResource::getUrl('edit', ['record' => $record, 'relation' => 'adatlapok'])),
-                TextColumn::make('guides.name')->label('Túravezetők')->listWithLineBreaks()->placeholder('nincs kijelölve'),
                 TextColumn::make('open_tasks_count')->label('Teendő')->badge()->color(fn ($state) => $state ? 'warning' : 'gray'),
             ])
             ->recordActions([

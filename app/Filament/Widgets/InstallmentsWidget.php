@@ -45,8 +45,8 @@ class InstallmentsWidget extends TableWidget
                 ->limit(5))
             ->paginated(false)
             ->columns([
-                TextColumn::make('start_date')->label('Kezdés')->date('Y.m.d.'),
-                TextColumn::make('name')->label('Túra')->wrap()
+                TextColumn::make('name')->label('Túra')->wrap()->weight('bold')
+                    ->description(fn (Tour $record) => $record->start_date?->format('Y.m.d.'))
                     ->url(fn (Tour $record) => TourResource::getUrl('edit', ['record' => $record])),
                 TextColumn::make('elso_reszlet')->label('1. részlet (előleg)')
                     ->state(fn (Tour $record) => $this->seats($record)['eloleg'].' fő')
@@ -70,7 +70,7 @@ class InstallmentsWidget extends TableWidget
                         $record->installment_deadline !== null && $record->installment_deadline->isPast() => 'danger',
                         default => 'warning',
                     }),
-                TextColumn::make('installment_deadline')->label('2. részlet határideje')->date('Y.m.d.')->placeholder('nincs megadva')
+                TextColumn::make('installment_deadline')->label('Határidő')->date('Y.m.d.')->placeholder('nincs megadva')
                     ->color(fn (Tour $record) => $record->installment_deadline?->isPast() && $this->missing($record) > 0 ? 'danger' : null),
                 TextColumn::make('egyben')->label('Egyben fizette')
                     ->state(fn (Tour $record) => $this->seats($record)['teljes'].' fő')

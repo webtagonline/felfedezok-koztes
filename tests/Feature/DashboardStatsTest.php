@@ -260,6 +260,54 @@ class DashboardStatsTest extends TestCase
             ->assertSuccessful();
     }
 
+    public function test_installments_box_counts_first_and_second_instalment_payers(): void
+    {
+        $this->seed(\Database\Seeders\DemoSeeder::class);
+        $office = User::where('role', UserRole::Iroda)->firstOrFail();
+        $this->actingAs($office->refresh());
+        // A mintaadatok előlegei ne szóljanak bele: csak az itt felvett túra legyen részletre fizethető.
+        Tour::query()->update(['deposit_amount' => null]);
+        \App\Models\Payment::query()->delete();
+
+        $tour = Tour::create(['name' => 'Elba részletre', 'type' => \App\Enums\TourType::Tura, 'status' => \App\Enums\TourStatus::Meghirdetett,
+            'start_date' => now()->addMonths(2), 'deposit_amount' => 50000, 'installment_deadline' => now()->addMonth()]);
+        $noDeposit = Tour::create(['name' => 'Egyösszegű túra', 'type' => \App\Enums\TourType::Tura, 'status' => \App\Enums\TourStatus::Meghirdetett, 'start_date' => now()->addMonth()]);
+
+        $pay = function (string $email, \App\Enums\RegistrationStatus $status, array $payments) use ($tour) {
+            $registration = Person::create(['email' => $email, 'last_name' => 'Teszt', 'first_name' => $email])->registrations()->create(['tour_id' => $tour->id, 'status' => $status]);
+            foreach ($payments as [$type, $amount, $quantity]) {
+                $registration->payments()->create(['type' => $type, 'gateway' => \App\Enums\PaymentGateway::Barion, 'amount' => $amount, 'quantity' => $quantity, 'paid_at' => now()]);
+            }
+        };
+        // 2 fő előleg + 2. részlet; 3 fő csak előleg; 1 fő egyben; lemondott előleg nem számít.
+        $pay('a@example.test', \App\Enums\RegistrationStatus::Kifizetve, [[\App\Enums\PaymentType::Eloleg, 100000, 2], [\App\Enums\PaymentType::Reszlet, 200000, 2]]);
+        $pay('b@example.test', \App\Enums\RegistrationStatus::Eloleg, [[\App\Enums\PaymentType::Eloleg, 150000, 3]]);
+        $pay('c@example.test', \App\Enums\RegistrationStatus::Kifizetve, [[\App\Enums\PaymentType::Teljes, 150000, null]]);
+        $pay('d@example.test', \App\Enums\RegistrationStatus::Lemondva, [[\App\Enums\PaymentType::Eloleg, 50000, 1]]);
+
+        $this->assertSame(['eloleg' => 5, 'reszlet' => 2, 'teljes' => 1], \App\Filament\Widgets\InstallmentsWidget::seatsFor($tour));
+
+        Livewire::test(\App\Filament\Widgets\InstallmentsWidget::class)
+            ->assertCanSeeTableRecords([$tour])
+            ->assertCanNotSeeTableRecords([$noDeposit])
+            ->assertSee('5 fő')
+            ->assertSee('hátravan: 3 fő');
+        $this->get('/')->assertOk();
+    }
+
+    public function test_hidden_menu_items_stay_reachable_by_address(): void
+    {
+        $this->seed(\Database\Seeders\DemoSeeder::class);
+        $office = User::where('role', UserRole::Iroda)->firstOrFail();
+        $this->actingAs($office->refresh());
+
+        foreach ([\App\Filament\Resources\Boats\BoatResource::class, \App\Filament\Resources\TeamEvents\TeamEventResource::class, \App\Filament\Resources\BillingoInvoices\BillingoInvoiceResource::class] as $resource) {
+            $this->assertFalse($resource::shouldRegisterNavigation(), $resource);
+            $this->get($resource::getUrl('index'))->assertOk();
+        }
+        $this->assertTrue(PersonResource::shouldRegisterNavigation());
+    }
+
     public function test_duplicate_page_buttons_carry_the_ids_and_mark_distinct(): void
     {
         $this->seed(\Database\Seeders\DemoSeeder::class);

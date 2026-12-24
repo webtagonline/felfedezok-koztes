@@ -20,6 +20,9 @@ class RecentOrdersWidget extends TableWidget
 
     protected int|string|array $columnSpan = ['default' => 'full', 'xl' => 1];
 
+    /** Saját sablon: széles képernyőn a doboz két sor magas (mellette a következő túrák és az előlegek). */
+    protected string $view = 'filament.widgets.recent-orders';
+
     public function table(Table $table): Table
     {
         return $table

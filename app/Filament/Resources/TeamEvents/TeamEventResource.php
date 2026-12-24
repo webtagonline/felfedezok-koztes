@@ -32,6 +32,12 @@ class TeamEventResource extends Resource
 
     protected static ?int $navigationSort = 3;
 
+    /** Egyelőre nem szerepel a menüben; a címén továbbra is elérhető. */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
+
     protected static ?string $modelLabel = 'csapatépítő';
 
     protected static ?string $pluralModelLabel = 'csapatépítők';

@@ -35,6 +35,12 @@ class BoatResource extends Resource
 
     protected static ?string $navigationLabel = 'Hajópark';
 
+    /** Egyelőre nem szerepel a menüben; a címén továbbra is elérhető. */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema->columns(3)->components([

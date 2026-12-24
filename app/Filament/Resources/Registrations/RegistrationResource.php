@@ -33,6 +33,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
+use App\Support\RowTone;
 
 class RegistrationResource extends Resource
 {
@@ -168,6 +169,7 @@ class RegistrationResource extends Resource
                 return $query;
             })
             ->defaultSort('created_at', 'desc')
+            ->recordClasses(fn (Registration $record) => RowTone::registration($record))
             ->columns(static::overviewColumns())
             ->filters([
                 SelectFilter::make('tour_id')->label('Túra')

@@ -17,7 +17,7 @@
         </p>
 
         <table style="width:100%; font-size:14px; border-collapse:collapse;">
-            <tr style="border-top:1px solid #e9edf7;">
+            <tr style="border-top:1px solid #e9edf7; background-color:var(--fz-stripe);">
                 <td class="fz-muted" style="padding:10px 4px; width:170px; font-weight:500; vertical-align:top;">Feladó</td>
                 <td class="fz-navy" style="padding:10px 4px; font-weight:700;">{{ $this->sender() }}</td>
             </tr>
@@ -31,7 +31,7 @@
             </tr>
             <tr style="border-top:1px solid #e9edf7;">
                 <td class="fz-muted" style="padding:10px 4px; font-weight:500; vertical-align:top;">Szöveg</td>
-                <td class="fz-navy" style="padding:10px 4px; white-space:pre-wrap; line-height:1.6;">{{ $template['body'] }}</td>
+                <td style="padding:10px 4px;"><div class="fz-navy" style="white-space:pre-wrap; line-height:1.6; background-color:var(--fz-head); border:1px solid var(--fz-line); border-radius:12px; padding:14px 16px;">{{ $template['body'] }}</div></td>
             </tr>
             <tr style="border-top:1px solid #e9edf7;">
                 <td class="fz-muted" style="padding:10px 4px; font-weight:500; vertical-align:top;">A {link} helyére</td>
@@ -45,7 +45,7 @@
         <table style="font-size:14px; border-collapse:collapse;">
             @foreach (\App\Support\FormReminder::PLACEHOLDERS as $key => $meaning)
                 <tr>
-                    <td class="fz-navy" style="padding:4px 16px 4px 4px; font-weight:700; font-family:monospace;">{{ $key }}</td>
+                    <td style="padding:4px 16px 4px 4px;"><span class="fz-chip fz-chip-info" style="font-family:monospace;">{{ $key }}</span></td>
                     <td class="fz-muted" style="padding:4px; font-weight:500;">{{ $meaning }}</td>
                 </tr>
             @endforeach

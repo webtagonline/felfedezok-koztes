@@ -18,6 +18,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
+use App\Support\RowTone;
 
 /** A webshopból (Barion, Stripe) és kézzel rögzített befizetések, számlával. */
 class PaymentResource extends Resource
@@ -43,6 +44,7 @@ class PaymentResource extends Resource
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['registration.person', 'registration.tour']))
+            ->recordClasses(fn (Payment $record) => RowTone::payment($record))
             ->defaultSort('paid_at', 'desc')
             ->columns([
                 TextColumn::make('paid_at')->label('Dátum')->dateTime('Y.m.d. H:i')->sortable(),

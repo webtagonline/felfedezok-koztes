@@ -27,9 +27,11 @@ class RecentOrdersWidget extends TableWidget
     {
         return $table
             ->heading('Történések')
-            ->description('A tíz legfrissebb webshop-rendelés')
+            ->description(\App\Support\RowTone::legend(['info' => 'túra', 'violet' => 'termék']))
             ->query(fn () => ShopOrder::query()->with('person')->orderByDesc('ordered_at')->limit(10))
             ->paginated(false)
+            // Bal oldali sáv: kék = túra, lila = termék; a fizetésre váró sárga, a törölt halvány.
+            ->recordClasses(fn (ShopOrder $record) => \App\Support\RowTone::orderKind($record))
             ->headerActions([
                 Action::make('tovabbiak')
                     ->label('Továbbiak')

@@ -44,6 +44,7 @@ class InstallmentsWidget extends TableWidget
                 ->orderBy('start_date')
                 ->limit(5))
             ->paginated(false)
+            ->recordClasses(fn (Tour $record) => \App\Support\RowTone::installments($this->seats($record)['eloleg'], $this->missing($record), $record->installment_deadline))
             ->columns([
                 TextColumn::make('name')->label('Túra')->wrap()->weight('bold')
                     ->description(fn (Tour $record) => $record->start_date?->format('Y.m.d.'))

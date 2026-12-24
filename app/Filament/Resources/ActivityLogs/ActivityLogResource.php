@@ -85,6 +85,7 @@ class ActivityLogResource extends Resource
     public static function logTable(Table $table, bool $withSubject = true): Table
     {
         return $table
+            ->recordClasses(fn (ActivityLog $record) => $record->event === 'login_failed' ? \App\Support\RowTone::ALERT : null)
             ->defaultSort('id', 'desc')
             ->searchPlaceholder('Keresés: név, túra, e-mail, rendelésszám…')
             ->columns(array_values(array_filter([

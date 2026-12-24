@@ -19,6 +19,7 @@ use Filament\Tables\Table;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 use Throwable;
+use App\Support\RowTone;
 
 /**
  * A túra résztvevői egy táblázatban, a „Felfedezok 2026 Turalistak” oszloprendjében,
@@ -39,6 +40,8 @@ class ParticipantSheetRelationManager extends RelationManager
     {
         return $table
             ->modifyQueryUsing(fn ($query) => $query->with(['registration.person', 'assignedBoat']))
+            ->recordClasses(fn (Participant $record) => RowTone::participant($record))
+            ->description(RowTone::legend(['ok' => 'adatlap rendben', 'warn' => 'adatlap hiányzik', 'alert' => 'egészségügyi egyeztetés kell']))
             // Összevont, többsoros oszlopok: így a teljes adatlap vízszintes görgetés nélkül látszik.
             ->columns([
                 TextColumn::make('name')->label('Résztvevő')->searchable()->placeholder('nincs kitöltve')->weight('bold')->wrap()

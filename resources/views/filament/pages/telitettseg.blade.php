@@ -13,8 +13,10 @@
                 {{ $label }}
             </x-filament::button>
         @endforeach
-        <span class="fz-muted" style="margin-left:auto; font-size:14px; font-weight:500;">
-            Piros: a minimum alatt · Zöld: elérte a minimumot · {{ count($columns) }} túra a következő {{ config('felfedezok.telitettseg_honapok', 4) }} hónapban
+        <span class="fz-legend" style="margin-left:auto;">
+            <span><i class="fz-dot fz-dot-alert"></i>a minimum alatt</span>
+            <span><i class="fz-dot fz-dot-ok"></i>elérte a minimumot</span>
+            <span>{{ count($columns) }} túra a következő {{ config('felfedezok.telitettseg_honapok', 4) }} hónapban</span>
         </span>
     </div>
 
@@ -26,21 +28,21 @@
             @php $lastMonth = null; @endphp
             @foreach ($columns as $col)
                 @php
-                    $bg = $col['ok'] ? '#e6f8ef' : '#fff0f2';
-                    $fg = $col['ok'] ? '#05a660' : '#f9001f';
+                    $bg = $col['ok'] ? 'var(--fz-ok-soft)' : 'var(--fz-alert-soft)';
+                    $fg = $col['ok'] ? 'var(--fz-ok)' : 'var(--fz-alert)';
                 @endphp
                 @if ($col['month'] !== $lastMonth)
                     @php $lastMonth = $col['month']; @endphp
-                    <div class="fz-muted" style="font-size:13px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; margin:6px 4px -4px;">{{ $col['month'] }}</div>
+                    <div><span class="fz-tel-month">{{ $col['month'] }}</span></div>
                 @endif
-                <div class="fz-card" style="display:flex; flex-wrap:wrap; overflow:hidden;">
-                    <a href="{{ $col['participantsUrl'] }}" style="flex:1 1 280px; max-width:360px; display:block; padding:16px 20px; text-decoration:none; border-right:1px solid #e9edf7;">
+                <div class="fz-card fz-tel {{ $col['ok'] ? 'fz-tel-ok' : 'fz-tel-alert' }}">
+                    <a href="{{ $col['participantsUrl'] }}" class="fz-tel-head">
                         <div class="fz-muted" style="font-size:13px; font-weight:500;">{{ $col['dates'] }} @if ($col['level']) · {{ $col['level'] }} @endif</div>
                         <div class="fz-navy" style="font-size:16px; font-weight:700; line-height:1.3; letter-spacing:-0.02em; margin:4px 0 10px;">{{ $col['name'] }}</div>
                         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                             <span style="background:{{ $bg }}; color:{{ $fg }}; border-radius:10px; padding:3px 10px; font-size:13px; font-weight:700;">{{ $col['headcount'] }} fő</span>
                             <span class="fz-muted" style="font-size:13px; font-weight:500;">min. {{ $col['minimum'] }}@if ($col['maximum']) · max. {{ $col['maximum'] }}@endif</span>
-                            @if ($col['tasks'] > 0)<span style="color:#f9001f; font-size:13px; font-weight:500;">{{ $col['tasks'] }} teendő</span>@endif
+                            @if ($col['tasks'] > 0)<span class="fz-chip fz-chip-warn">{{ $col['tasks'] }} teendő</span>@endif
                         </div>
                         @if ($col['minimum'] > 0)
                             <div style="height:8px; background:#eff4fb; border-radius:21px; margin-top:12px; overflow:hidden;">
@@ -53,8 +55,10 @@
                             @forelse ($col['rows'] as $row)
                                 <li style="margin:2px 0; break-inside:avoid;">
                                     <a href="{{ $row['url'] }}" style="color:inherit; text-decoration:none;">{{ $row['name'] }}</a>
-                                    @if ($row['notes'])
-                                        <span class="fz-muted" style="font-weight:500;"> – {{ $row['notes'] }}</span>
+                                    {{-- A megjegyzések címkék: a hiányzó adatlap sárga, az előleg (még nincs teljesen kifizetve) kék. --}}
+                                    @foreach (array_filter(explode(', ', (string) $row['notes'])) as $note)
+                                        <span class="fz-chip {{ $note === 'adatlap hiányzik' ? 'fz-chip-warn' : ($note === 'előleg' ? 'fz-chip-info' : '') }}" style="margin-left:4px;">{{ $note }}</span>
+                                    @endforeach
                                     @endif
                                 </li>
                             @empty

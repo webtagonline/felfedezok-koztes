@@ -20,6 +20,7 @@ class RegistrationsRelationManager extends RelationManager
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query->withOverview()->with('payments'))
+            ->recordClasses(fn (\App\Models\Registration $record) => \App\Support\RowTone::registration($record))
             ->defaultSort('created_at', 'desc')
             ->columns(array_values(array_filter(
                 RegistrationResource::overviewColumns(),

@@ -25,6 +25,7 @@ class OpenTasksWidget extends TableWidget
                 ->with(['taskable', 'assignee'])
                 ->where(fn ($q) => $q->whereNull('due_date')->orWhereDate('due_date', '<=', today()->addDays(7)))
                 ->orderByRaw('due_date is null, due_date'))
+            ->recordClasses(fn (Task $record) => \App\Support\RowTone::task($record))
             ->columns(TaskResource::tableColumns())
             ->recordActions([
                 Action::make('kesz')

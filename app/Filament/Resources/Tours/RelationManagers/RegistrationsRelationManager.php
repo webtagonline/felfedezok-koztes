@@ -20,6 +20,7 @@ class RegistrationsRelationManager extends RelationManager
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query->withOverview()->with('payments'))
+            ->recordClasses(fn (\App\Models\Registration $record) => \App\Support\RowTone::registration($record))
             ->columns(RegistrationResource::overviewColumns(withTour: false))
             ->headerActions([
                 Action::make('uj')

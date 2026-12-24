@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
+use App\Support\RowTone;
 
 /** Webshop-rendelések, amelyek nem túrák (felszerelés, explorersshop.hu): csak megtekintésre, oldalanként szűrhetően. */
 class ShopOrderResource extends Resource
@@ -79,6 +80,7 @@ class ShopOrderResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->recordClasses(fn (ShopOrder $record) => RowTone::order($record))
             ->defaultSort('ordered_at', 'desc')
             ->modifyQueryUsing(fn (Builder $query) => $query->with('person'))
             ->columns([

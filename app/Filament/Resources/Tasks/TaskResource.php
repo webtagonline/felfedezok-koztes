@@ -27,6 +27,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
+use App\Support\RowTone;
 
 class TaskResource extends Resource
 {
@@ -102,6 +103,7 @@ class TaskResource extends Resource
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['taskable', 'assignee']))
+            ->recordClasses(fn (Task $record) => RowTone::task($record))
             ->defaultSort('due_date')
             ->columns(static::tableColumns())
             ->filters([

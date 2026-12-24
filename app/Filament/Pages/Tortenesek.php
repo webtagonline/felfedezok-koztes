@@ -103,6 +103,14 @@ class Tortenesek extends Page
                 'reszlet' => collect($o->items)->map(fn ($i) => $i['quantity'].' × '.$i['name'])->implode(', '),
                 'cimke' => ['tura' => 'Túra', 'shop' => 'Termék', 'vegyes' => 'Túra + termék'][$o->kind] ?? $o->kind,
                 'allapot' => \App\Filament\Resources\ShopOrders\ShopOrderResource::STATUSES[$o->displayStatus()] ?? $o->status,
+                'szin' => match ($o->displayStatus()) {
+                    'processing', 'completed' => 'success',
+                    'on-hold', 'pending' => 'warning',
+                    'cancelled', 'failed', 'refunded' => 'danger',
+                    default => 'gray',
+                },
+                'tone' => \App\Support\RowTone::orderKind($o),
+                'cimkeSzin' => $o->kind === 'shop' ? 'violet' : 'info',
                 'osszeg' => (int) $o->total,
             ])->all();
     }
@@ -117,6 +125,8 @@ class Tortenesek extends Page
                 'link' => $p->registration?->tour ? TourResource::getUrl('edit', ['record' => $p->registration->tour_id]) : null,
                 'reszlet' => $p->registration?->tour ? $p->registration->tour->start_date?->format('Y.m.d.').' '.$p->registration->tour->name : '–',
                 'cimke' => $p->form_completed ? 'kitöltve' : 'hiányos',
+                'cimkeSzin' => $p->form_completed ? 'ok' : 'warn',
+                'tone' => $p->form_completed ? \App\Support\RowTone::OK : \App\Support\RowTone::WARN,
                 'allapot' => null,
                 'osszeg' => null,
             ])->all();
@@ -134,6 +144,16 @@ class Tortenesek extends Page
                 'reszlet' => $s->email.(($s->lists ?? []) ? ' · '.collect($s->lists)->map(fn ($id) => $lists[$id] ?? "#{$id}")->implode(', ') : ''),
                 'cimke' => $s->source_site,
                 'allapot' => self::SUBSCRIBER_STATUSES[(int) $s->status] ?? (string) $s->status,
+                'szin' => match ((int) $s->status) {
+                    1 => 'success',
+                    0 => 'warning',
+                    default => 'gray',
+                },
+                'tone' => match ((int) $s->status) {
+                    1 => \App\Support\RowTone::OK,
+                    0 => \App\Support\RowTone::WARN,
+                    default => \App\Support\RowTone::MUTED,
+                },
                 'osszeg' => null,
             ])->all();
     }

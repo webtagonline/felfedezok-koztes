@@ -22,6 +22,7 @@ class UpcomingToursWidget extends TableWidget
     {
         return $table
             ->heading('A következő 5 túra')
+            ->description(\App\Support\RowTone::legend(['ok' => 'megvan a minimum', 'alert' => '30 napon belül indul, és nincs meg', 'warn' => 'még nincs meg']))
             ->query(fn () => Tour::query()
                 ->withOverview()
                 ->withCount(['participants as completed_forms_count' => fn ($query) => $query->where('form_completed', true)])
@@ -30,6 +31,7 @@ class UpcomingToursWidget extends TableWidget
                 ->orderBy('start_date')
                 ->limit(5))
             ->paginated(false)
+            ->recordClasses(fn (Tour $record) => \App\Support\RowTone::tour($record))
             ->columns([
                 // A kezdőnap és a túravezetők a név alatt: a keskenyebb (bal oldali) dobozban így fér ki minden.
                 TextColumn::make('name')->label('Túra')->wrap()->weight('bold')

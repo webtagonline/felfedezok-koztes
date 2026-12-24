@@ -9,6 +9,7 @@ use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Contracts\Support\Htmlable;
 use Livewire\Attributes\Url;
+use App\Support\RowTone;
 
 class ListRegistrations extends ListRecords
 {
@@ -38,5 +39,11 @@ class ListRegistrations extends ListRecords
             CreateAction::make()
                 ->url(fn () => RegistrationResource::getUrl('create', array_filter(['tour' => $this->tour]))),
         ];
+    }
+
+    /** Jelmagyarázat a sorok bal szélén lévő színsávhoz. */
+    public function getSubheading(): string|Htmlable|null
+    {
+        return RowTone::legend(['ok' => 'kifizetve', 'warn' => 'van hátraléka', 'alert' => 'a hátralék határideje lejárt', 'info' => 'várólistás', 'muted' => 'lemondta vagy átjelentkezett']);
     }
 }

@@ -38,6 +38,7 @@ use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
+use App\Support\RowTone;
 
 class TourResource extends Resource
 {
@@ -198,6 +199,7 @@ class TourResource extends Resource
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query->withOverview())
+            ->recordClasses(fn (Tour $record) => RowTone::tour($record))
             ->defaultSort('start_date')
             ->columns([
                 TextColumn::make('start_date')->label('Kezdés')->date('Y.m.d.')->sortable(),

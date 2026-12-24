@@ -6,6 +6,20 @@
  */
 
 :root {
+    /* Állapotszínek: zöld = rendben, sárga = figyelni kell, piros = baj van vagy lejárt, kék = tájékoztató. */
+    --fz-ok: #05a87a;
+    --fz-ok-soft: #e9f9f3;
+    --fz-warn: #e8a317;
+    --fz-warn-soft: #fff7e6;
+    --fz-alert: #e5484d;
+    --fz-alert-soft: #ffeff0;
+    --fz-info: #3b6ef5;
+    --fz-info-soft: #edf2ff;
+    --fz-violet: #7a5af8;
+    --fz-violet-soft: #f3efff;
+    --fz-head: #f6f8fd;
+    --fz-stripe: #fafbfe;
+    --fz-hover: #eef3fd;
     --fz-brand: #f9001f;
     --fz-brand-hover: #d9001b;
     --fz-brand-soft: #fff0f2;
@@ -126,6 +140,12 @@
     color: var(--fz-brand);
 }
 
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn,
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn:hover,
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn:focus-visible {
+    background: linear-gradient(90deg, rgba(255, 240, 242, 0) 0%, var(--fz-brand-soft) 100%);
+}
+
 .fi-sidebar-item.fi-active > .fi-sidebar-item-btn::after {
     content: '';
     position: absolute;
@@ -180,6 +200,28 @@
     color: var(--fz-muted-strong);
 }
 
+/* A csempe bal széle és halvány háttere a változás irányát mutatja: zöld = nőtt, piros = csökkent a tavalyihoz képest. */
+.fi-wi-stats-overview-stat {
+    position: relative;
+    overflow: hidden;
+    box-shadow: inset 4px 0 0 var(--fz-line), var(--fz-shadow);
+}
+
+.fi-wi-stats-overview-stat:has(.fi-wi-stats-overview-stat-description.fi-color-success) {
+    box-shadow: inset 4px 0 0 var(--fz-ok), var(--fz-shadow);
+    background-image: linear-gradient(90deg, var(--fz-ok-soft) 0%, #fff 55%);
+}
+
+.fi-wi-stats-overview-stat:has(.fi-wi-stats-overview-stat-description.fi-color-danger) {
+    box-shadow: inset 4px 0 0 var(--fz-alert), var(--fz-shadow);
+    background-image: linear-gradient(90deg, var(--fz-alert-soft) 0%, #fff 55%);
+}
+
+.fi-wi-stats-overview-stat:has(.fi-wi-stats-overview-stat-description.fi-color-warning) {
+    box-shadow: inset 4px 0 0 var(--fz-warn), var(--fz-shadow);
+    background-image: linear-gradient(90deg, var(--fz-warn-soft) 0%, #fff 55%);
+}
+
 /* Statisztika-csempe (Small_Earnings): kerek ikon balra, halvány címke, nagy sötétkék érték */
 .fi-wi-stats-overview-stat:has(.fi-wi-stats-overview-stat-label-ctn > .fi-icon) {
     padding-inline-start: 92px;
@@ -218,16 +260,26 @@
 /* Táblázatok (Complex Table): halvány fejléc, félkövér sötétkék sorok, finom elválasztók */
 .fi-ta-header-cell,
 .fi-ta-header-cell-sort-btn {
-    color: var(--fz-muted);
-    font-size: 14px;
-    font-weight: 500;
-    letter-spacing: -0.02em;
-    background-color: #fff;
+    color: var(--fz-muted-strong);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background-color: var(--fz-head);
 }
 
 .fi-ta-table > thead,
 .fi-ta-table > thead > tr {
-    background-color: #fff;
+    background-color: var(--fz-head);
+}
+
+.fi-ta-table > thead > tr > th {
+    border-bottom: 1px solid var(--fz-line);
+}
+
+/* Sávozás: minden második sor halvány hátteret kap, hogy a széles sorokat könnyebb legyen követni. */
+.fi-ta-table > tbody > tr.fi-ta-row:nth-child(even) {
+    background-color: var(--fz-stripe);
 }
 
 .fi-ta-table > tbody > tr {
@@ -246,8 +298,106 @@
     font-weight: 500;
 }
 
-.fi-ta-row:hover {
-    background-color: var(--fz-bg);
+.fi-ta-table > tbody > tr.fi-ta-row:hover,
+.fi-ta-record:hover {
+    background-color: var(--fz-hover);
+}
+
+/*
+ * Állapot szerinti sorkiemelés (a táblák recordClasses beállításából):
+ * a sor bal szélén színes sáv, a figyelmet kérő soroknál halvány háttér is.
+ */
+.fi-ta-table > tbody > tr.fz-row-ok > td:first-child,
+.fi-ta-record.fz-row-ok {
+    box-shadow: inset 4px 0 0 var(--fz-ok);
+}
+
+.fi-ta-table > tbody > tr.fz-row-info > td:first-child,
+.fi-ta-record.fz-row-info {
+    box-shadow: inset 4px 0 0 var(--fz-info);
+}
+
+.fi-ta-table > tbody > tr.fz-row-violet > td:first-child,
+.fi-ta-record.fz-row-violet {
+    box-shadow: inset 4px 0 0 var(--fz-violet);
+}
+
+.fi-ta-table > tbody > tr.fz-row-warn,
+.fi-ta-table > tbody > tr.fz-row-warn:nth-child(even) {
+    background-color: var(--fz-warn-soft);
+}
+
+.fi-ta-table > tbody > tr.fz-row-warn > td:first-child,
+.fi-ta-record.fz-row-warn {
+    box-shadow: inset 4px 0 0 var(--fz-warn);
+}
+
+.fi-ta-table > tbody > tr.fz-row-alert,
+.fi-ta-table > tbody > tr.fz-row-alert:nth-child(even) {
+    background-color: var(--fz-alert-soft);
+}
+
+.fi-ta-table > tbody > tr.fz-row-alert > td:first-child,
+.fi-ta-record.fz-row-alert {
+    box-shadow: inset 4px 0 0 var(--fz-alert);
+}
+
+.fi-ta-record.fz-row-warn {
+    background-color: var(--fz-warn-soft);
+}
+
+.fi-ta-record.fz-row-alert {
+    background-color: var(--fz-alert-soft);
+}
+
+/* Lezárt, lemondott, törölt: halványabb, hogy az élő sorok álljanak elöl. */
+.fi-ta-table > tbody > tr.fz-row-muted .fi-ta-text-item,
+.fi-ta-table > tbody > tr.fz-row-muted .fi-ta-text-item a,
+.fi-ta-record.fz-row-muted .fi-ta-text-item {
+    color: var(--fz-muted);
+    font-weight: 500;
+}
+
+.fi-ta-table > tbody > tr.fz-row-muted > td:first-child,
+.fi-ta-record.fz-row-muted {
+    box-shadow: inset 4px 0 0 var(--fz-line);
+}
+
+/* Jelmagyarázat a táblák és saját nézetek fölött. */
+.fz-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    align-items: center;
+    color: var(--fz-muted-strong);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.fz-legend > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.fz-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background-color: var(--fz-line);
+}
+
+.fz-dot-ok { background-color: var(--fz-ok); }
+.fz-dot-warn { background-color: var(--fz-warn); }
+.fz-dot-alert { background-color: var(--fz-alert); }
+.fz-dot-info { background-color: var(--fz-info); }
+.fz-dot-violet { background-color: var(--fz-violet); }
+.fz-dot-muted { background-color: #cfd6e8; }
+
+/* A lista-oldalak alcímében álló jelmagyarázat ne legyen túl hangsúlyos. */
+.fi-header-subheading .fz-legend {
+    font-size: 13px;
 }
 
 /* Fülek */
@@ -318,4 +468,137 @@
 
 .fz-navy {
     color: var(--fz-navy);
+}
+
+/* Űrlap- és adatlap-szekciók: a fejléc halvány sávot kap, hogy a blokkok elváljanak egymástól. */
+.fi-section:not(.fi-section-not-contained) > .fi-section-header {
+    background-color: var(--fz-head);
+    border-bottom: 1px solid var(--fz-line);
+    border-radius: var(--fz-card-radius) var(--fz-card-radius) 0 0;
+}
+
+/* Kézzel épített táblák (Webshop-összekötés, Duplikált ügyfelek, Levélsablonok): ugyanaz a fejléc és sávozás. */
+.fz-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.fz-table > thead > tr > th {
+    padding: 9px 10px;
+    text-align: left;
+    color: var(--fz-muted-strong);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background-color: var(--fz-head);
+    border-bottom: 1px solid var(--fz-line);
+}
+
+.fz-table > thead > tr > th:first-child { border-radius: 10px 0 0 0; }
+.fz-table > thead > tr > th:last-child { border-radius: 0 10px 0 0; }
+
+.fz-table > tbody > tr > td {
+    padding: 10px;
+    border-top: 1px solid var(--fz-line);
+    vertical-align: middle;
+}
+
+.fz-table > tbody > tr:nth-child(even) { background-color: var(--fz-stripe); }
+.fz-table > tbody > tr:hover { background-color: var(--fz-hover); }
+.fz-table > tbody > tr.fz-row-ok { background-color: var(--fz-ok-soft); }
+.fz-table > tbody > tr.fz-row-ok > td:first-child { box-shadow: inset 4px 0 0 var(--fz-ok); }
+.fz-table > tbody > tr.fz-row-alert { background-color: var(--fz-alert-soft); }
+.fz-table > tbody > tr.fz-row-alert > td:first-child { box-shadow: inset 4px 0 0 var(--fz-alert); }
+
+/* Kis címke (pl. „legtöbb jelentkezés”, „összekötve”). */
+.fz-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    background-color: var(--fz-track);
+    color: var(--fz-muted-strong);
+}
+
+.fz-chip-ok { background-color: var(--fz-ok-soft); color: var(--fz-ok); }
+.fz-chip-warn { background-color: var(--fz-warn-soft); color: #a86f00; }
+.fz-chip-alert { background-color: var(--fz-alert-soft); color: var(--fz-alert); }
+.fz-chip-info { background-color: var(--fz-info-soft); color: var(--fz-info); }
+.fz-chip-violet { background-color: var(--fz-violet-soft); color: var(--fz-violet); }
+
+/* Történések: soronként egy esemény, bal oldali színsávval a fajtája szerint. */
+.fz-ev {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    padding: 12px 20px;
+    border-top: 1px solid var(--fz-line);
+}
+
+.fz-ev:first-child { border-top: 0; }
+.fz-ev:nth-child(even) { background-color: var(--fz-stripe); }
+.fz-ev:hover { background-color: var(--fz-hover); }
+.fz-ev.fz-row-info { box-shadow: inset 4px 0 0 var(--fz-info); }
+.fz-ev.fz-row-violet { box-shadow: inset 4px 0 0 var(--fz-violet); }
+.fz-ev.fz-row-ok { box-shadow: inset 4px 0 0 var(--fz-ok); }
+.fz-ev.fz-row-warn { box-shadow: inset 4px 0 0 var(--fz-warn); background-color: var(--fz-warn-soft); }
+.fz-ev.fz-row-alert { box-shadow: inset 4px 0 0 var(--fz-alert); background-color: var(--fz-alert-soft); }
+.fz-ev.fz-row-muted { box-shadow: inset 4px 0 0 var(--fz-line); }
+.fz-ev.fz-row-muted .fz-navy { color: var(--fz-muted-strong); }
+
+.fz-ev-date {
+    min-width: 124px;
+    padding: 6px 10px;
+    border-radius: 12px;
+    background-color: var(--fz-head);
+}
+
+/* Telítettség: a kártya bal széle és a túra blokkjának háttere a létszám állapotát mutatja. */
+.fz-tel {
+    display: flex;
+    flex-wrap: wrap;
+    overflow: hidden;
+}
+
+.fz-tel-ok { box-shadow: inset 5px 0 0 var(--fz-ok), var(--fz-shadow); }
+.fz-tel-alert { box-shadow: inset 5px 0 0 var(--fz-alert), var(--fz-shadow); }
+
+.fz-tel-head {
+    flex: 1 1 280px;
+    max-width: 360px;
+    display: block;
+    padding: 16px 20px 16px 24px;
+    text-decoration: none;
+    border-right: 1px solid var(--fz-line);
+}
+
+.fz-tel-ok > .fz-tel-head { background-image: linear-gradient(90deg, var(--fz-ok-soft) 0%, #fff 85%); }
+.fz-tel-alert > .fz-tel-head { background-image: linear-gradient(90deg, var(--fz-alert-soft) 0%, #fff 85%); }
+
+.fz-tel-month {
+    display: inline-block;
+    margin: 6px 0 -4px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background-color: #e3e9f7;
+    color: var(--fz-navy);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+/* Webshop-összekötés: az élő kapcsolat zöld, a be nem állított halvány, szaggatott keretű. */
+.fz-site-ok { box-shadow: inset 5px 0 0 var(--fz-ok), var(--fz-shadow); }
+.fz-site-alert { box-shadow: inset 5px 0 0 var(--fz-alert), var(--fz-shadow); }
+
+.fz-site-off {
+    background-color: transparent;
+    box-shadow: none;
+    border: 2px dashed #d5dcee;
 }

@@ -55,13 +55,7 @@
         </div>
     @else
         <div class="hiba">
-            @if (! $user->isOffice())
-                A ChatGPT-kapcsolatot csak irodai felhasználó engedélyezheti.
-            @elseif (! $user->active)
-                A felhasználód nem aktív.
-            @else
-                Előbb állítsd be a kétlépcsős azonosítást a profilodban, utána próbáld újra.
-            @endif
+            {{ $user instanceof \App\Models\User ? $user->chatGptBlockReason() : 'A ChatGPT-kapcsolatot csak irodai felhasználó engedélyezheti.' }}
         </div>
     @endif
 

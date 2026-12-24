@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\TwoFactor;
 use App\Models\Concerns\LogsActivity;
 use App\Support\Activity;
 use App\Enums\UserRole;
@@ -83,10 +84,24 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     /**
      * ChatGPT-n keresztül csak aktív irodai felhasználó dolgozhat, akinek be van
      * állítva a kétlépcsős azonosítás. A túravezetők nem használják a ChatGPT-t.
+     * Amíg a kétlépcsős belépés ki van kapcsolva (FELFEDEZOK_KETLEPCSOS=false), a ChatGPT-kapcsolat
+     * mindenkinél szünetel: jelszóval védett belépés mögül nem adunk ki ügyféladatot a ChatGPT-nek.
      */
     public function canUseChatGpt(): bool
     {
-        return (bool) $this->active && $this->isOffice() && $this->hasTwoFactor();
+        return TwoFactor::enabled() && (bool) $this->active && $this->isOffice() && $this->hasTwoFactor();
+    }
+
+    /** Miért nem használhatja a ChatGPT-t (a hibaüzenetekhez); null, ha használhatja. */
+    public function chatGptBlockReason(): ?string
+    {
+        return match (true) {
+            $this->canUseChatGpt() => null,
+            ! TwoFactor::enabled() => 'A kétlépcsős belépés átmenetileg ki van kapcsolva, ezért a ChatGPT-kapcsolat szünetel.',
+            ! $this->isOffice() => 'A ChatGPT-kapcsolatot csak irodai felhasználó használhatja.',
+            ! $this->active => 'A felhasználód nem aktív.',
+            default => 'Előbb állítsd be a kétlépcsős azonosítást a profilodban, utána próbáld újra.',
+        };
     }
 
     /** Van-e érvényes (vissza nem vont, le nem járt) ChatGPT-tokenje. */

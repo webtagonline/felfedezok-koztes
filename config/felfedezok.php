@@ -36,6 +36,14 @@ return [
     'logo_url' => env('FELFEDEZOK_LOGO_URL', 'https://felfedezok.hu/wp-content/uploads/2020/12/expolerslogo.png'),
     'favicon_url' => env('FELFEDEZOK_FAVICON_URL'),
 
+    /*
+    | Kétlépcsős belépés (hitelesítő alkalmazás). Alapból kötelező mindkét felületen.
+    | FELFEDEZOK_KETLEPCSOS=false: átmenetileg kikapcsolva – belépéskor nem kér kódot és nem kéri a beállítását
+    | (a már beállított kulcsok megmaradnak, visszakapcsoláskor újra érvényesek). Amíg ki van kapcsolva,
+    | a ChatGPT-kapcsolat szünetel, és az irodai felület tetején figyelmeztetés látszik.
+    */
+    'ketlepcsos' => filter_var(env('FELFEDEZOK_KETLEPCSOS', true), FILTER_VALIDATE_BOOL),
+
     // Napló: ennyi napig őrzi a bejegyzéseket (a napi takarítás törli a régebbieket).
     'log_retention_days' => (int) env('FELFEDEZOK_LOG_RETENTION_DAYS', 180),
 ];

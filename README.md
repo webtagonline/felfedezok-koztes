@@ -129,6 +129,11 @@ Mindkét felületen (iroda, túravezetők) kötelező a kétlépcsős azonosít�
 - Ha az egyetlen irodai felhasználó zárta ki magát: `php artisan felfedezok:ketlepcsos-torles email@cim.hu`
 - A titkos kulcs és a tartalékkódok titkosítva tárolódnak, a naplóba csak annyi kerül, hogy beállították vagy visszaállították.
 
+**Átmeneti kikapcsolás.** A szerveren a `.env` fájlba: `FELFEDEZOK_KETLEPCSOS=false`, majd `bash deploy.sh` (vagy `php artisan config:cache`).
+Ekkor belépéskor nem kér kódot, és nem kéri a beállítását sem; a már beállított kulcsok megmaradnak, visszakapcsoláskor újra érvényesek.
+Amíg ki van kapcsolva, a ChatGPT-kapcsolat mindenkinél szünetel, és a felület tetején sárga figyelmeztetés látszik.
+Visszakapcsolás: `FELFEDEZOK_KETLEPCSOS=true` (vagy a sor törlése), majd újra `bash deploy.sh`.
+
 
 ## ChatGPT-kapcsolat (MCP)
 

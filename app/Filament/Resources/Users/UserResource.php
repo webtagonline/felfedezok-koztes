@@ -64,7 +64,7 @@ class UserResource extends Resource
                 IconColumn::make('two_factor')->label('Kétlépcsős')
                     ->state(fn (User $record) => $record->hasTwoFactor())
                     ->boolean()
-                    ->tooltip(fn (User $record) => $record->hasTwoFactor() ? 'Be van állítva' : 'Még nincs beállítva: a következő belépéskor kéri'),
+                    ->tooltip(fn (User $record) => $record->hasTwoFactor() ? 'Be van állítva' : (\App\Support\TwoFactor::enabled() ? 'Még nincs beállítva: a következő belépéskor kéri' : 'Nincs beállítva (a kétlépcsős belépés most ki van kapcsolva)')),
                 IconColumn::make('chatgpt')->label('ChatGPT')
                     ->state(fn (User $record) => $record->hasChatGptAccess())
                     ->boolean()

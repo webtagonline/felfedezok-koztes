@@ -24,7 +24,9 @@ class EnsureChatGptAccess
                 'id' => $request->json('id'),
                 'error' => [
                     'code' => -32003,
-                    'message' => 'A ChatGPT-kapcsolatot csak aktív irodai felhasználó használhatja, beállított kétlépcsős azonosítással.',
+                    'message' => $user instanceof User && ! \App\Support\TwoFactor::enabled()
+                        ? $user->chatGptBlockReason()
+                        : 'A ChatGPT-kapcsolatot csak aktív irodai felhasználó használhatja, beállított kétlépcsős azonosítással.',
                 ],
             ], 403);
         }

@@ -3,7 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Support\PanelTheme;
-use Filament\Auth\MultiFactor\App\AppAuthentication;
+use App\Support\TwoFactor;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -22,18 +22,15 @@ class TuravezetoPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
+        // A túravezetők egészségügyi adatot is látnak: náluk is kötelező a kétlépcsős azonosítás.
+        // (FELFEDEZOK_KETLEPCSOS=false átmenetileg kikapcsolja, lásd config/felfedezok.php.)
+        TwoFactor::apply($panel);
+
         return PanelTheme::apply($panel)
             ->id('tv')
             ->path('tv')
             ->login()
             ->profile()
-            // A túravezetők egészségügyi adatot is látnak: náluk is kötelező a kétlépcsős azonosítás.
-            ->multiFactorAuthentication([
-                AppAuthentication::make()
-                    ->brandName('Felfedezők kikötő')
-                    ->recoverable()
-                    ->recoveryCodeCount(8),
-            ], isRequired: true)
             ->passwordReset()
             ->brandName('Felfedezők – túravezetők')
             ->topNavigation()

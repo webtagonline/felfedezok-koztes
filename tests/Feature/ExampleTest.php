@@ -143,6 +143,19 @@ class ExampleTest extends TestCase
         $this->actingAs($office)->get('/tours')->assertRedirect();
     }
 
+    public function test_chatgpt_is_paused_while_two_factor_is_switched_off(): void
+    {
+        $office = $this->withTwoFactor(User::create(['name' => 'Kata', 'email' => 'kata@example.test', 'password' => 'x', 'role' => UserRole::Iroda]));
+        $this->assertTrue($office->canUseChatGpt());
+        $this->assertNull($office->chatGptBlockReason());
+
+        config(['felfedezok.ketlepcsos' => false]);
+
+        $this->assertFalse($office->canUseChatGpt());
+        $this->assertStringContainsString('ki van kapcsolva', $office->chatGptBlockReason());
+        $this->assertStringContainsString('ki van kapcsolva', \App\Support\TwoFactor::warning());
+    }
+
     public function test_two_factor_secret_is_encrypted_and_never_logged(): void
     {
         $user = User::create(['name' => 'Orsi', 'email' => 'orsi@example.test', 'password' => 'x', 'role' => UserRole::Iroda]);

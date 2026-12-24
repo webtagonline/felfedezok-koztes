@@ -33,7 +33,9 @@ abstract class KikotoTool extends Tool
         $user = $request->user();
 
         if (! $user instanceof User || ! $user->canUseChatGpt()) {
-            return Response::error('Ehhez nincs jogosultságod: a ChatGPT-kapcsolatot csak aktív irodai felhasználó használhatja, beállított kétlépcsős azonosítással.');
+            return Response::error($user instanceof User && ! \App\Support\TwoFactor::enabled()
+                ? $user->chatGptBlockReason()
+                : 'Ehhez nincs jogosultságod: a ChatGPT-kapcsolatot csak aktív irodai felhasználó használhatja, beállított kétlépcsős azonosítással.');
         }
 
         return Activity::asChatGpt($user, function () use ($request, $user) {

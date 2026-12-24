@@ -43,7 +43,7 @@ class UpcomingToursWidget extends TableWidget
                         : 'nincs megadva maximum · minimum: '.$record->minimum())
                     ->badge()
                     ->color(fn (Tour $record) => $record->signal()->getColor()),
-                // Kattintásra a túra „Adatlapok” füle nyílik meg.
+                // Kattintásra a túra résztvevőlistája nyílik meg, azokra szűrve, akiknek hiányzik az adatlapja.
                 TextColumn::make('adatlap')->label('Kitöltetlen adatlap')
                     ->state(function (Tour $record) {
                         $missing = self::missingForms($record);
@@ -52,7 +52,9 @@ class UpcomingToursWidget extends TableWidget
                     })
                     ->badge()
                     ->color(fn (Tour $record) => self::missingForms($record) > 0 ? 'warning' : ($record->confirmedHeadcount() > 0 ? 'success' : 'gray'))
-                    ->url(fn (Tour $record) => TourResource::getUrl('edit', ['record' => $record, 'relation' => 'adatlapok'])),
+                    ->url(fn (Tour $record) => self::missingForms($record) > 0
+                        ? RegistrationResource::getUrl('index', ['tour' => $record->getKey(), 'filters' => ['hianyzo_adatlap' => ['isActive' => 1]]])
+                        : TourResource::getUrl('edit', ['record' => $record, 'relation' => 'adatlapok'])),
                 TextColumn::make('guides.name')->label('Túravezetők')->listWithLineBreaks()->placeholder('nincs kijelölve'),
                 TextColumn::make('open_tasks_count')->label('Teendő')->badge()->color(fn ($state) => $state ? 'warning' : 'gray'),
             ])

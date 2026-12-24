@@ -177,6 +177,11 @@ class RegistrationResource extends Resource
                 SelectFilter::make('status')->label('Állapot')->options(RegistrationStatus::class)->multiple(),
                 Filter::make('csak_eloleg')->label('Csak előleget fizetett')
                     ->query(fn (Builder $query) => $query->whereIn('status', [RegistrationStatus::Eloleg])),
+                // Akinek még nincs minden adatlapja kitöltve (a helyet foglaló jelentkezések közül). A főoldal ide linkel.
+                Filter::make('hianyzo_adatlap')->label('Hiányzó adatlap')
+                    ->query(fn (Builder $query) => $query
+                        ->whereIn('status', Tour::CONFIRMED_STATUSES)
+                        ->whereRaw('(select count(*) from participants where participants.registration_id = registrations.id and participants.form_completed = 1) < registrations.headcount')),
                 Filter::make('jovobeli')->label('Csak jövőbeli túrák')->default()
                     ->query(fn (Builder $query) => $query->whereHas('tour', fn (Builder $q) => $q->whereDate('start_date', '>=', today()))),
             ])

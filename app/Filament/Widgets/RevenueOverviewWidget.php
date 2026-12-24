@@ -16,11 +16,17 @@ use Illuminate\Support\Facades\DB;
  * Irányítópult: bevétel a WooCommerce-rendelésekből (nem a Billingo-számlákból).
  * Eheti, ehavi és idei bevétel a tavalyi ugyanezen időszakhoz mérve; az e havi eladott túrahelyek és a bolt e havi forgalma.
  *
- * Bevétel = a túrákat áruló webshop (felfedezok.hu) fizetett rendeléseinek összege, a visszatérítésekkel csökkentve,
- * a fizetés napja szerint. A bolt (explorersshop.hu) forgalma külön mutató.
+ * A számítás a felfedezok.hu WooCommerce-statisztikáját (Analitika > Bevétel, „Összes eladás”) követi:
+ *  - a fizetés dátuma szerint (ahol nincs, ott a rendelés dátuma szerint),
+ *  - a „fizetés függőben”, „visszamondva” és „sikertelen” rendelések nélkül (a „várakozik” beleszámít),
+ *  - a visszatérítésekkel csökkentve.
+ * Bevétel = a túrákat áruló webshop (felfedezok.hu) rendelései; a bolt (explorersshop.hu) forgalma külön mutató.
  */
 class RevenueOverviewWidget extends StatsOverviewWidget
 {
+    /** A WooCommerce-statisztika „Kizárt állapotok” beállítása (felfedezok.hu), a piszkozatokkal kiegészítve. */
+    private const EXCLUDED_STATUSES = ['pending', 'cancelled', 'failed', 'checkout-draft', 'draft', 'trash', 'auto-draft'];
+
     protected static ?int $sort = 0;
 
     protected int|array|null $columns = 3;
@@ -89,7 +95,7 @@ class RevenueOverviewWidget extends StatsOverviewWidget
             ->color($change >= 0 ? 'success' : 'danger');
     }
 
-    /** A megadott webshopok fizetett (feldolgozás alatt / teljesítve) forintos rendelései, visszatérítés nélkül. */
+    /** A megadott webshopok forintos rendeléseinek összege a kizárt állapotok nélkül, a visszatérítésekkel csökkentve. */
     private function revenue(array $sites, Carbon $from, Carbon $to): int
     {
         if ($sites === []) {
@@ -98,7 +104,7 @@ class RevenueOverviewWidget extends StatsOverviewWidget
 
         return (int) round((float) ShopOrder::query()
             ->whereIn('source_site', $sites)
-            ->whereIn('status', (array) config('hid.paid_statuses'))
+            ->whereNotIn('status', self::EXCLUDED_STATUSES)
             ->where('currency', 'HUF')
             ->whereRaw('COALESCE(paid_at, ordered_at) >= ? AND COALESCE(paid_at, ordered_at) <= ?', [$from->toDateTimeString(), $to->toDateTimeString()])
             ->sum(DB::raw('total - total_refunded')));

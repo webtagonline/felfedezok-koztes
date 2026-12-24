@@ -264,6 +264,8 @@ class DashboardStatsTest extends TestCase
     {
         $this->seed(\Database\Seeders\DemoSeeder::class);
         $office = User::where('role', UserRole::Iroda)->firstOrFail();
+        // Az oldalak megnyitásához a tesztben is kell a kétlépcsős azonosítás beállítása.
+        $office->forceFill(['app_authentication_secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'])->save();
         $this->actingAs($office->refresh());
         // A mintaadatok előlegei ne szóljanak bele: csak az itt felvett túra legyen részletre fizethető.
         Tour::query()->update(['deposit_amount' => null]);
@@ -299,6 +301,8 @@ class DashboardStatsTest extends TestCase
     {
         $this->seed(\Database\Seeders\DemoSeeder::class);
         $office = User::where('role', UserRole::Iroda)->firstOrFail();
+        // Az oldalak megnyitásához a tesztben is kell a kétlépcsős azonosítás beállítása.
+        $office->forceFill(['app_authentication_secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'])->save();
         $this->actingAs($office->refresh());
 
         foreach ([\App\Filament\Resources\Boats\BoatResource::class, \App\Filament\Resources\TeamEvents\TeamEventResource::class, \App\Filament\Resources\BillingoInvoices\BillingoInvoiceResource::class] as $resource) {

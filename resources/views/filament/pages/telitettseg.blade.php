@@ -59,7 +59,6 @@
                                     @foreach (array_filter(explode(', ', (string) $row['notes'])) as $note)
                                         <span class="fz-chip {{ $note === 'adatlap hiányzik' ? 'fz-chip-warn' : ($note === 'előleg' ? 'fz-chip-info' : '') }}" style="margin-left:4px;">{{ $note }}</span>
                                     @endforeach
-                                    @endif
                                 </li>
                             @empty
                                 <li class="fz-muted" style="list-style:none; margin-left:-18px; font-weight:500;">Még nincs jelentkező</li>

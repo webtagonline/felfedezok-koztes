@@ -68,8 +68,9 @@ class RowToneTest extends TestCase
     public function test_registration_task_order_payment_and_participant_tones(): void
     {
         $tour = $this->tour();
-        $person = Person::create(['email' => 'b@example.test', 'last_name' => 'B', 'first_name' => 'B']);
-        $registration = fn (RegistrationStatus $status, array $extra = []) => $person->registrations()->create(['tour_id' => $tour->id, 'status' => $status] + $extra);
+        // Egy vendégnek egy túrára egy jelentkezése lehet, ezért mindegyik más vendégé.
+        $registration = fn (RegistrationStatus $status, array $extra = []) => Person::create(['email' => uniqid('t').'@example.test', 'last_name' => 'B', 'first_name' => 'B'])
+            ->registrations()->create(['tour_id' => $tour->id, 'status' => $status] + $extra);
 
         // Jelentkezés: hátralék → sárga; lejárt határidő → piros; kifizetve → zöld; lemondva → halvány.
         $owing = $registration(RegistrationStatus::Eloleg);

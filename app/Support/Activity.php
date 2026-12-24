@@ -34,7 +34,7 @@ class Activity
     ];
 
     /** Ezek változása önmagában nem érdemel bejegyzést. */
-    public const IGNORED = ['created_at', 'updated_at', 'source_checksum', 'remember_token'];
+    public const IGNORED = ['created_at', 'updated_at', 'source_checksum', 'remember_token', 'stock_pushed', 'woo_options'];
 
     /** @var array{log: string, name: string, site: ?string, causer_id?: ?int}|null */
     private static ?array $actor = null;

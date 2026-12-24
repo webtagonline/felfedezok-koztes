@@ -8,7 +8,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** A webshop értesítésének ellenőrzése: ismert oldal, friss időbélyeg, helyes HMAC-aláírás. */
+/** A webshop (felfedezok-hid bővítmény) kérésének ellenőrzése: ismert oldal, friss időbélyeg, helyes HMAC-aláírás. */
 class VerifyHidSignature
 {
     public const PATH = '/api/hid/events';
@@ -27,7 +27,8 @@ class VerifyHidSignature
             return response()->json(['error' => 'Lejárt időbélyeg.'], 401);
         }
 
-        $expected = Signature::sign('POST', self::PATH, [], $timestamp, $request->getContent(), $secret);
+        // Az aláírás a tényleges útvonalra szól (/api/hid/events, /api/hid/seats/hold …), így egy kérés másik végpontra nem játszható át.
+        $expected = Signature::sign($request->method(), '/'.ltrim($request->path(), '/'), $request->query(), $timestamp, $request->getContent(), $secret);
 
         if (! hash_equals($expected, (string) $request->header('X-Hid-Signature'))) {
             return response()->json(['error' => 'Érvénytelen aláírás.'], 401);

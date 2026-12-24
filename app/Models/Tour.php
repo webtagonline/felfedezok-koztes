@@ -32,7 +32,7 @@ class Tour extends Model
     ];
 
     protected $fillable = [
-        'tour_family_id', 'location_id', 'woo_product_id', 'woo_status', 'woo_url', 'woo_modified_at', 'woo_categories', 'source_site', 'code', 'name', 'type', 'is_sea',
+        'tour_family_id', 'location_id', 'woo_product_id', 'woo_status', 'woo_url', 'woo_modified_at', 'woo_categories', 'woo_options', 'stock_pushed', 'source_site', 'code', 'name', 'type', 'is_sea',
         'level_min', 'level_max', 'difficulty', 'start_date', 'end_date', 'registration_deadline',
         'capacity_min', 'capacity_max', 'price_full', 'deposit_amount',
         'installment_deadline', 'status', 'meeting_point', 'meeting_time', 'accommodation', 'meals',
@@ -55,6 +55,7 @@ class Tour extends Model
             'accommodation_pay_mode' => PayMode::class,
             'woo_modified_at' => 'datetime',
             'woo_categories' => 'array',
+            'woo_options' => 'array',
         ];
     }
 
@@ -74,6 +75,17 @@ class Tour extends Model
             ->withPivot(['role', 'position'])
             ->withTimestamps()
             ->orderByPivot('position');
+    }
+
+    /** A túra megjelenései a társoldalakon (angol oldal). */
+    public function publications(): HasMany
+    {
+        return $this->hasMany(TourPublication::class);
+    }
+
+    public function seatHolds(): HasMany
+    {
+        return $this->hasMany(SeatHold::class);
     }
 
     public function registrations(): HasMany

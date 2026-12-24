@@ -12,12 +12,25 @@ return [
             'secret' => env('HID_FELFEDEZOK_SECRET'),
             // Ezen az oldalon vannak a túrák és a résztvevői adatlapok (rendeles tábla).
             'tours' => true,
+            // A túrák lefordítva erre a társoldalra kerülnek (a bővítmény „Küldés fordításra” gombja).
+            'translate_to' => env('HID_FELFEDEZOK_TRANSLATE_TO', 'explorerskayaking.com'),
+            // A köztes rendszer visszaírja a szabad helyek számát a webshop készletébe (a bővítményben is be kell kapcsolni).
+            'push_stock' => filter_var(env('HID_FELFEDEZOK_PUSH_STOCK', false), FILTER_VALIDATE_BOOL),
         ],
         'explorersshop.hu' => [
             'url' => env('HID_EXPLORERSSHOP_URL', 'https://explorersshop.hu'),
             'secret' => env('HID_EXPLORERSSHOP_SECRET'),
             // Csak webshop: a rendelései a SHOP-rendelések közé kerülnek, szűrhetően.
             'tours' => false,
+        ],
+        'explorerskayaking.com' => [
+            'url' => env('HID_EXPLORERSKAYAKING_URL', 'https://explorerskayaking.com'),
+            'secret' => env('HID_EXPLORERSKAYAKING_SECRET'),
+            // Társoldal: a túrái a felfedezok.hu túráinak lefordított változatai. A termékeiből nem lesz új túra;
+            // a rendelései ugyanabba a túrába kerülnek, mint a magyar oldaléi (tour_publications alapján).
+            'tours' => false,
+            'mirror' => true,
+            'push_stock' => filter_var(env('HID_EXPLORERSKAYAKING_PUSH_STOCK', false), FILTER_VALIDATE_BOOL),
         ],
     ],
 
@@ -77,6 +90,12 @@ return [
         'részlet' => 'reszlet',
         'reszlet' => 'reszlet',
         'teljes' => 'teljes',
+        // Az angol oldal változatnevei (a feltöltött változatok a típusukat külön is hordozzák; ez tartalék).
+        'deposit' => 'eloleg',
+        '2nd' => 'reszlet',
+        '3rd' => 'reszlet',
+        'instal' => 'reszlet',
+        'full' => 'teljes',
     ],
 
     // WooCommerce-állapotok.
@@ -87,6 +106,23 @@ return [
 
     // A bérlet alkalmainak száma a termék nevéből: „10 alkalmas medencés bérlet”.
     'pass_sessions_pattern' => '/(\d+)\s*alkalm/u',
+
+    // Közös helykezelés: ennyi percig tart a pénztárban zárolt hely, ha a fizetés nem fejeződik be.
+    'hold_minutes' => (int) env('HID_HOLD_MINUTES', 30),
+
+    /*
+    | Fordítás az angol oldalra: az OpenAI modelljét a köztes rendszer közvetlenül hívja (Responses API).
+    | A kulcs a szerver .env fájljában van (OPENAI_API_KEY), a díját az OpenAI fogyasztás szerint számlázza.
+    | A hangnem és a szószedet: resources/forditas/hangnem.md és szoszedet.md.
+    */
+    'translation' => [
+        'api_key' => env('OPENAI_API_KEY'),
+        'model' => env('OPENAI_MODEL', 'gpt-6.2-sol'),
+        'base_url' => rtrim((string) env('OPENAI_BASE_URL', 'https://api.openai.com/v1'), '/'),
+        'timeout' => (int) env('OPENAI_TIMEOUT', 240),
+        // A változatokat összefogó jellemző neve az angol terméken.
+        'option_attribute' => env('HID_OPTION_ATTRIBUTE', 'Payment options'),
+    ],
 
     // Az újrapróbálások és a szinkron átfedése (másodperc), hogy az órák eltérése miatt se maradjon ki változás.
     'cursor_overlap' => 300,

@@ -3,11 +3,13 @@
 namespace App\Services\Hid;
 
 use App\Support\HidSites;
+use App\Enums\Currency;
 use App\Enums\PaymentGateway;
 use App\Enums\PaymentType;
 use App\Enums\RegistrationStatus;
 use App\Enums\TourType;
 use App\Enums\TourStatus;
+use App\Models\ExchangeRate;
 use App\Models\Pass;
 use App\Models\Payment;
 use App\Models\Registration;
@@ -40,20 +42,28 @@ class OrderImporter
     {
         $stats = ['registrations' => 0, 'payments' => 0, 'shop' => 0, 'passes' => 0, 'skipped' => 0];
         $toursSite = (bool) HidSites::value($site, 'tours');
+        // Társoldal (angol oldal): a termékei a magyar túrák megjelenései, a rendelései ugyanabba a túrába kerülnek.
+        $mirrorSite = (bool) HidSites::value($site, 'mirror');
+        $seats = new SeatService;
 
-        DB::transaction(function () use ($order, $site, $toursSite, &$stats) {
+        DB::transaction(function () use ($order, $site, $toursSite, $mirrorSite, $seats, &$stats) {
             $status = (string) ($order['status'] ?? '');
             $isPaid = in_array($status, config('hid.paid_statuses'), true) || in_array($status, config('hid.refunded_statuses'), true);
             $isAwaiting = in_array($status, config('hid.awaiting_statuses'), true);
             $isCancelled = in_array($status, config('hid.cancelled_statuses'), true);
 
             $person = PersonResolver::fromBilling($order['billing'] ?? [], (int) ($order['customer_id'] ?? 0), $site);
+            [$currency, $rate, $rateNote] = $this->currency($order);
             $shopItems = [];
             $tourItemIds = [];
             $touched = [];
 
             foreach ($order['items'] ?? [] as $item) {
-                $tour = $toursSite ? $this->tourFor($item, $site) : null;
+                $tour = match (true) {
+                    $toursSite => $this->tourFor($item, $site),
+                    $mirrorSite => $seats->tourFor($site, (int) ($item['product_id'] ?? 0)),
+                    default => null,
+                };
                 if ($tour) {
                     $tourItemIds[(int) ($item['id'] ?? 0)] = $tour->id;
                 }
@@ -80,7 +90,7 @@ class OrderImporter
 
                 // Lemondott vagy sikertelen rendelés: a tételhez tartozó befizetés törlődik, új jelentkezés nem jön létre.
                 if (! $isPaid && ! $isAwaiting) {
-                    Payment::where('woo_item_id', $item['id'])->delete();
+                    Payment::where('source_site', $site)->where('woo_item_id', $item['id'])->delete();
                     if ($existing) {
                         $touched[$existing->id] = $existing;
                     }
@@ -113,7 +123,8 @@ class OrderImporter
                     $registration->headcount = (int) $item['quantity'];
                 }
 
-                $discount = (int) round(max(0, (float) $item['subtotal'] - (float) $item['total']));
+                // Devizás rendelésnél (angol oldal, EUR) a kedvezmény is forintra váltva kerül a jelentkezésre.
+                $discount = (int) round(max(0, (float) $item['subtotal'] - (float) $item['total']) * ($rate ?? 1));
                 if ($discount > $registration->discount_total) {
                     $registration->discount_total = $discount;
                 }
@@ -124,23 +135,28 @@ class OrderImporter
                 $registration->save();
 
                 if ($isPaid) {
-                    Payment::updateOrCreate(['woo_item_id' => (int) $item['id']], [
+                    $gross = (float) $item['total'] + (float) $item['total_tax'];
+
+                    Payment::updateOrCreate(['source_site' => $site, 'woo_item_id' => (int) $item['id']], [
                         'registration_id' => $registration->id,
                         'woo_order_id' => (int) $order['id'],
-                        'source_site' => $site,
                         'type' => $type,
                         'quantity' => max(1, (int) $item['quantity']),
                         'gateway' => $this->gateway($order),
-                        'amount' => (int) round((float) $item['total'] + (float) $item['total_tax']),
+                        'amount' => (int) round($gross * ($rate ?? 1)),
+                        // Devizás befizetés: az eredeti összeg és az árfolyam is megmarad (a forintösszeg ebből számolódik).
+                        'currency' => $currency,
+                        'original_amount' => $rate !== null ? round($gross, 2) : null,
+                        'exchange_rate' => $rate,
                         'paid_at' => $this->date($order['date_paid'] ?? null) ?? $this->date($order['date_created'] ?? null),
                         'woo_status' => $status,
                         'invoice_number' => $this->invoiceNumber($order),
                         'invoice_url' => $this->invoiceUrl($order),
-                    ]);
+                    ] + ($rateNote !== null ? ['note' => $rateNote] : []));
                     $stats['payments']++;
                 } else {
                     // Fizetésre vár (pl. átutalás): a jelentkezés megvan, befizetés még nincs.
-                    Payment::where('woo_item_id', $item['id'])->delete();
+                    Payment::where('source_site', $site)->where('woo_item_id', $item['id'])->delete();
                 }
 
                 $touched[$registration->id] = $registration;
@@ -148,7 +164,7 @@ class OrderImporter
 
             // Lemondott / sikertelen rendelés: a hozzá rögzített visszatérítések is törlődnek (nettó nem mozdult pénz).
             if (! $isPaid && ! $isAwaiting) {
-                Payment::where('woo_order_id', (int) $order['id'])->whereNotNull('woo_refund_id')->delete();
+                Payment::where('source_site', $site)->where('woo_order_id', (int) $order['id'])->whereNotNull('woo_refund_id')->delete();
             }
 
             // Visszatérítések: negatív befizetés az első túrás jelentkezésen.
@@ -157,13 +173,15 @@ class OrderImporter
                 if (! $refundTarget) {
                     break;
                 }
-                Payment::updateOrCreate(['woo_refund_id' => (int) $refund['id']], [
+                Payment::updateOrCreate(['source_site' => $site, 'woo_refund_id' => (int) $refund['id']], [
                     'registration_id' => $refundTarget->id,
                     'woo_order_id' => (int) $order['id'],
-                    'source_site' => $site,
                     'type' => PaymentType::Teljes,
                     'gateway' => $this->gateway($order),
-                    'amount' => -1 * (int) round(abs((float) $refund['amount'])),
+                    'amount' => -1 * (int) round(abs((float) $refund['amount']) * ($rate ?? 1)),
+                    'currency' => $currency,
+                    'original_amount' => $rate !== null ? -1 * round(abs((float) $refund['amount']), 2) : null,
+                    'exchange_rate' => $rate,
                     'paid_at' => $this->date($refund['date'] ?? null),
                     'woo_status' => 'refund',
                     'note' => trim('Visszatérítés '.($refund['reason'] ?? '')),
@@ -175,10 +193,20 @@ class OrderImporter
                 $this->refreshStatus($registration->fresh(), $status);
             }
 
+            // Közös helykezelés: a pénztárban zárolt hely a jelentkezéssel véglegessé vált (vagy a rendelés meghiúsult),
+            // a webshopok készlete újra kimegy, és ha a túra túltelt, teendő készül az irodának.
+            $seats->settle($site, $order);
+            foreach (array_unique(array_map(fn ($registration) => (int) $registration->tour_id, $touched)) as $tourId) {
+                if ($tour = Tour::find($tourId)) {
+                    $seats->touch($tour);
+                    $seats->flagOverbooking($tour);
+                }
+            }
+
             // Minden rendelés bekerül a Webshop-rendelések közé (a túrás is), a tételeknél jelölve, melyik túra.
             $shopTotal = array_sum(array_map(fn ($i) => (float) $i['total'] + (float) $i['total_tax'], $shopItems));
             $kind = match (true) {
-                ! $toursSite || $tourItemIds === [] => 'shop',
+                $tourItemIds === [] => 'shop',
                 $shopItems === [] => 'tura',
                 default => 'vegyes',
             };
@@ -192,7 +220,7 @@ class OrderImporter
                     'kind' => $kind,
                     'currency' => $order['currency'] ?? 'HUF',
                     'total' => (float) ($order['total'] ?? 0),
-                    'shop_total' => $toursSite ? $shopTotal : (float) ($order['total'] ?? 0),
+                    'shop_total' => $toursSite || $mirrorSite ? $shopTotal : (float) ($order['total'] ?? 0),
                     'total_refunded' => (float) ($order['total_refunded'] ?? 0),
                     'payment_method' => $order['payment_method_title'] ?? $order['payment_method'] ?? null,
                     'ordered_at' => $this->date($order['date_created'] ?? null),
@@ -253,7 +281,9 @@ class OrderImporter
         $seatsCovered = $orderPaid && $fullyPaidSeats > 0 && $fullyPaidSeats >= (int) $registration->headcount;
 
         // Kedvezménnyel (kupon, tagi ár, kosárkedvezmény) fizetett teljes díj: a különbözet kedvezmény, nem hátralék.
-        if ($seatsCovered && $due > $paid && $paid > 0) {
+        // (Devizás befizetésnél az EUR-ár nem a forintár átváltása, ott a különbözet nem kedvezmény.)
+        $foreign = $registration->payments()->whereNotNull('original_amount')->exists();
+        if ($seatsCovered && $due > $paid && $paid > 0 && ! $foreign) {
             $registration->discount_total = (int) $registration->discount_total + ($due - $paid);
             $due = $registration->amountDue();
         }
@@ -341,6 +371,11 @@ class OrderImporter
 
     private function paymentType(array $item): PaymentType
     {
+        // A társoldalra feltöltött változat a típusát külön is hordozza (a felirata szabadon átírható).
+        if ($type = PaymentType::tryFrom((string) ($item['payment_type'] ?? ''))) {
+            return $type;
+        }
+
         foreach ((array) ($item['attributes'] ?? []) as $value) {
             if ($type = TourMapper::paymentOption($value)) {
                 return PaymentType::from($type);
@@ -348,6 +383,33 @@ class OrderImporter
         }
 
         return PaymentType::from(TourMapper::paymentOption($item['name'] ?? '') ?? 'teljes');
+    }
+
+    /**
+     * A rendelés pénzneme. Forintnál nincs átváltás; EUR/GBP esetén az adatbázis árfolyama, annak híján a tartalék
+     * árfolyam (config/felfedezok.php) – ilyenkor a befizetés megjegyzésében látszik, hogy becsült.
+     *
+     * @return array{0: Currency, 1: ?float, 2: ?string} pénznem, árfolyam (forintnál null), megjegyzés
+     */
+    private function currency(array $order): array
+    {
+        $currency = Currency::tryFrom(strtoupper((string) ($order['currency'] ?? 'HUF'))) ?? Currency::HUF;
+        if ($currency === Currency::HUF) {
+            return [$currency, null, null];
+        }
+
+        $paidAt = $this->date($order['date_paid'] ?? null) ?? $this->date($order['date_created'] ?? null);
+        $rate = ExchangeRate::rateFor($currency->value, $paidAt);
+        if ($rate) {
+            return [$currency, (float) $rate, null];
+        }
+
+        $fallback = (float) config('felfedezok.tartalek_arfolyam.'.$currency->value, 0);
+        if ($fallback <= 0) {
+            throw new \RuntimeException("Nincs {$currency->value}-árfolyam a rendelés napjára, és tartalék árfolyam sincs beállítva.");
+        }
+
+        return [$currency, $fallback, "Becsült árfolyam ({$fallback} Ft/{$currency->value}): a rendelés napjára nincs árfolyam az adatbázisban."];
     }
 
     private function gateway(array $order): PaymentGateway

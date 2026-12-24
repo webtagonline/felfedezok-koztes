@@ -7,7 +7,7 @@ use Generator;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
-/** Aláírt, csak olvasó kliens a webshop felfedezok-hid végpontjaihoz. */
+/** Aláírt kliens a webshop felfedezok-hid végpontjaihoz: olvasás (GET) és – ahol a bővítményben be van kapcsolva – írás (POST). */
 class WpClient
 {
     private const NAMESPACE = '/felfedezok-hid/v1';
@@ -47,6 +47,35 @@ class WpClient
 
         if (! $response->successful()) {
             throw new RuntimeException("{$this->site}{$path}: HTTP {$response->status()} ".mb_substr($response->body(), 0, 300));
+        }
+
+        return $response->json() ?? [];
+    }
+
+    /**
+     * Aláírt írás a webshopba (termék feltöltése, készlet, link). A bővítmény csak akkor fogadja,
+     * ha ott az adott funkció be van kapcsolva; egyébként 403-at ad, ami itt kivétel lesz.
+     */
+    public function post(string $route, array $payload, int $timeout = 60): array
+    {
+        $path = self::NAMESPACE.$route;
+        $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $timestamp = time();
+
+        $response = Http::acceptJson()
+            ->timeout($timeout)
+            ->withHeaders([
+                'X-Hid-Site' => $this->site,
+                'X-Hid-Timestamp' => (string) $timestamp,
+                'X-Hid-Signature' => Signature::sign('POST', $path, [], $timestamp, $body, $this->secret),
+            ])
+            ->withBody($body, 'application/json')
+            ->post($this->baseUrl.'/wp-json'.$path);
+
+        if (! $response->successful()) {
+            $message = $response->json('message') ?: mb_substr($response->body(), 0, 300);
+
+            throw new RuntimeException("{$this->site}{$path}: HTTP {$response->status()} {$message}");
         }
 
         return $response->json() ?? [];

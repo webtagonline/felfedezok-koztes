@@ -5,12 +5,35 @@ if (! defined('ABSPATH')) {
 }
 
 /**
- * Beállítások: a köztes rendszer címe, a közös titkos kulcs és az oldal azonosítója.
+ * Beállítások: a köztes rendszer címe, a közös titkos kulcs, az oldal azonosítója és a külön kapcsolható funkciók.
  * WooCommerce > Felfedezők híd.
  */
 class FZHID_Settings
 {
     const OPTION = 'fzhid_settings';
+
+    /**
+     * Külön kapcsolható funkciók; alapból mind ki van kapcsolva (a bővítmény ekkor csak olvas és értesít).
+     * A wp-config.php-ban is rögzíthetők: define('FZHID_STOCK_CHECK', false) – ez felülírja a beállítást.
+     */
+    const FEATURES = [
+        'stock_check' => [
+            'Szabad helyek lekérdezése rendeléskor',
+            'A megrendelés gomb megnyomásakor megkérdezi a köztes rendszert, van-e még hely a túrán, és a fizetés idejére lefoglalja. Ha nincs elég hely, a vevő még fizetés előtt üzenetet kap. Ha a köztes rendszer nem érhető el, a rendelés átmegy, és figyelmeztető e-mail megy az alább megadott címre.',
+        ],
+        'stock_write' => [
+            'Készlet módosítása a köztes rendszerből',
+            'A köztes rendszer átírhatja a túratermékek készletét a közös szabad helyszámra (betelt túránál „elfogyott”). Más termékhez nem nyúl.',
+        ],
+        'translate' => [
+            'Túrák továbbküldése fordításra',
+            'A termék szerkesztőjében megjelenik a „Küldés fordításra” gomb: a köztes rendszer lefordítja a túrát, és vázlatként feltölti a társoldalra. Ha elkészült, itt jelenik meg a társoldali termék linkje.',
+        ],
+        'receive' => [
+            'Lefordított túrák fogadása',
+            'A köztes rendszer vázlatként, ár nélkül létrehozhatja ezen az oldalon a társoldal túráinak lefordított változatát (szöveg, képek, változatok). A szöveget és az árat utána itt szerkesztitek; a bővítmény a címhez, a leíráshoz és az árhoz többé nem nyúl.',
+        ],
+    ];
 
     public static function boot()
     {
@@ -31,6 +54,26 @@ class FZHID_Settings
         }
 
         return isset($settings[$key]) && $settings[$key] !== '' ? $settings[$key] : $default;
+    }
+
+    /** Be van-e kapcsolva egy külön kapcsolható funkció (stock_check, stock_write, translate, receive). */
+    public static function enabled($feature)
+    {
+        return isset(self::FEATURES[$feature]) && (bool) self::get($feature);
+    }
+
+    /** A társoldal címe (a magyar oldalon az angol, az angolon a magyar), a végén perjel nélkül. */
+    public static function partner()
+    {
+        return rtrim((string) self::get('partner', ''), '/');
+    }
+
+    /** Ide megy a figyelmeztetés, ha egy rendelés a köztes rendszer ellenőrzése nélkül ment át. */
+    public static function alert_email()
+    {
+        $email = (string) self::get('alert_email', '');
+
+        return is_email($email) ? $email : (string) get_option('admin_email');
     }
 
     public static function site()
@@ -65,12 +108,22 @@ class FZHID_Settings
     {
         $old = get_option(self::OPTION, []);
 
-        return [
-            'endpoint' => esc_url_raw(rtrim(isset($input['endpoint']) ? trim($input['endpoint']) : '', '/')),
-            'site'     => sanitize_text_field(isset($input['site']) ? $input['site'] : ''),
-            'secret'   => ! empty($input['secret']) ? sanitize_text_field($input['secret']) : (isset($old['secret']) ? $old['secret'] : ''),
-            'push'     => ! empty($input['push']) ? 1 : 0,
+        $clean = [
+            'endpoint'    => esc_url_raw(rtrim(isset($input['endpoint']) ? trim($input['endpoint']) : '', '/')),
+            'site'        => sanitize_text_field(isset($input['site']) ? $input['site'] : ''),
+            'secret'      => ! empty($input['secret']) ? sanitize_text_field($input['secret']) : (isset($old['secret']) ? $old['secret'] : ''),
+            'push'        => ! empty($input['push']) ? 1 : 0,
+            'partner'     => esc_url_raw(rtrim(isset($input['partner']) ? trim($input['partner']) : '', '/')),
+            'alert_email' => isset($input['alert_email']) && is_email(trim($input['alert_email'])) ? sanitize_email(trim($input['alert_email'])) : '',
+            'category'    => sanitize_title(isset($input['category']) ? $input['category'] : ''),
+            'show_date'   => ! empty($input['show_date']) ? 1 : 0,
         ];
+
+        foreach (array_keys(self::FEATURES) as $feature) {
+            $clean[$feature] = ! empty($input[$feature]) ? 1 : 0;
+        }
+
+        return $clean;
     }
 
     public static function page()
@@ -88,7 +141,7 @@ class FZHID_Settings
             <h1>Felfedezők híd</h1>
             <p>A bővítmény a köztes rendszer felé ad adatot: a köztes rendszer aláírt kérésekkel olvassa a túrákat, rendeléseket,
                 résztvevői adatlapokat, vásárlókat és a Mailster-adatokat, a bővítmény pedig minden változásnál azonnal szól neki.
-                Az oldalon semmit nem módosít.</p>
+                Alapból az oldalon semmit nem módosít; a lenti <a href="#fzhid-funkciok">funkciók</a> külön kapcsolhatók.</p>
 
             <?php if ($notice) : ?>
                 <div class="notice notice-info"><p><?php echo esc_html($notice); ?></p></div>
@@ -128,6 +181,47 @@ class FZHID_Settings
                         <td><label><input type="checkbox" name="<?php echo esc_attr(self::OPTION); ?>[push]" value="1" <?php checked(! empty($settings['push'])); ?>>
                                 Változáskor szóljon a köztes rendszernek</label>
                             <p class="description">Kikapcsolva is működik az összekötés, csak lassabban: a köztes rendszer negyedóránként maga kérdez rá a változásokra.</p></td>
+                    </tr>
+                </table>
+
+                <h2 id="fzhid-funkciok">Funkciók</h2>
+                <p>Mindegyik külön be- és kikapcsolható; kikapcsolva a bővítmény azt a részt egyáltalán nem futtatja.</p>
+                <table class="form-table" role="presentation">
+                    <?php foreach (self::FEATURES as $feature => $text) : $locked = defined('FZHID_' . strtoupper($feature)); ?>
+                        <tr>
+                            <th scope="row"><?php echo esc_html($text[0]); ?></th>
+                            <td><label><input type="checkbox" name="<?php echo esc_attr(self::OPTION); ?>[<?php echo esc_attr($feature); ?>]" value="1"
+                                        <?php checked(self::enabled($feature)); ?> <?php disabled($locked); ?>> Bekapcsolva</label>
+                                <?php if ($locked) : ?><input type="hidden" name="<?php echo esc_attr(self::OPTION); ?>[<?php echo esc_attr($feature); ?>]" value="<?php echo ! empty($settings[$feature]) ? 1 : 0; ?>">
+                                    <em>(a wp-config.php rögzíti)</em><?php endif; ?>
+                                <p class="description"><?php echo esc_html($text[1]); ?></p></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    <tr>
+                        <th scope="row"><label for="fzhid_alert_email">Figyelmeztető e-mail címe</label></th>
+                        <td><input type="email" class="regular-text" id="fzhid_alert_email" name="<?php echo esc_attr(self::OPTION); ?>[alert_email]"
+                                   value="<?php echo esc_attr(isset($settings['alert_email']) ? $settings['alert_email'] : ''); ?>"
+                                   placeholder="<?php echo esc_attr(get_option('admin_email')); ?>">
+                            <p class="description">Ide megy a levél, ha egy rendelés a köztes rendszer elérhetetlensége miatt a szabad helyek ellenőrzése nélkül ment át. Üresen az oldal admin címe.</p></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="fzhid_partner">A társoldal címe</label></th>
+                        <td><input type="url" class="regular-text" id="fzhid_partner" name="<?php echo esc_attr(self::OPTION); ?>[partner]"
+                                   value="<?php echo esc_attr(isset($settings['partner']) ? $settings['partner'] : ''); ?>"
+                                   placeholder="https://explorerskayaking.com">
+                            <p class="description">A magyar oldalon az angol oldal címe, az angol oldalon a magyaré. A termékek közötti linkek és az átvett képek csak erről a címről fogadhatók el.</p></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="fzhid_category">Fogadott túrák kategóriája</label></th>
+                        <td><input type="text" class="regular-text" id="fzhid_category" name="<?php echo esc_attr(self::OPTION); ?>[category]"
+                                   value="<?php echo esc_attr(isset($settings['category']) ? $settings['category'] : ''); ?>" placeholder="trip">
+                            <p class="description">Csak a „Lefordított túrák fogadása” funkcióhoz: a létrehozott termék ebbe a termékkategóriába kerül (a kategória keresőbarát neve). Üresen kategória nélkül jön létre.</p></td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Túra dátuma a termékoldalon</th>
+                        <td><label><input type="checkbox" name="<?php echo esc_attr(self::OPTION); ?>[show_date]" value="1" <?php checked(! isset($settings['show_date']) || ! empty($settings['show_date'])); ?>>
+                                A fogadott túrák időpontja jelenjen meg a cím alatt</label>
+                            <p class="description">A fogadott túrák címében nincs dátum: az időpont külön mezőben van, és magától követi a társoldalt.</p></td>
                     </tr>
                 </table>
                 <?php submit_button('Mentés'); ?>

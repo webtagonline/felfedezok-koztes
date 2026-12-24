@@ -44,6 +44,15 @@ return [
     */
     'ketlepcsos' => filter_var(env('FELFEDEZOK_KETLEPCSOS', true), FILTER_VALIDATE_BOOL),
 
+    /*
+    | Tartalék árfolyam a devizás webshop-rendelésekhez (angol oldal, EUR), ha az adott napra nincs
+    | árfolyam az adatbázisban. Az így számolt befizetés megjegyzésében látszik, hogy becsült.
+    */
+    'tartalek_arfolyam' => [
+        'EUR' => (float) env('FELFEDEZOK_EUR_ARFOLYAM', 400),
+        'GBP' => (float) env('FELFEDEZOK_GBP_ARFOLYAM', 470),
+    ],
+
     // Napló: ennyi napig őrzi a bejegyzéseket (a napi takarítás törli a régebbieket).
     'log_retention_days' => (int) env('FELFEDEZOK_LOG_RETENTION_DAYS', 180),
 ];

@@ -31,6 +31,13 @@ class EditTour extends EditRecord
                 ->color('gray')
                 ->url(fn (Tour $record) => self::wpEditUrl($record), shouldOpenInNewTab: true)
                 ->visible(fn (Tour $record) => self::wpEditUrl($record) !== null),
+            // Az angol oldalra feltöltött változat szerkesztője, ha van.
+            Action::make('angol')
+                ->label('Angol változat')
+                ->icon('heroicon-o-language')
+                ->color('gray')
+                ->url(fn (Tour $record) => $record->publications->first()?->edit_url, shouldOpenInNewTab: true)
+                ->visible(fn (Tour $record) => filled($record->publications->first()?->edit_url)),
             DeleteAction::make(),
         ];
     }

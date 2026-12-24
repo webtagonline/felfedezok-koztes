@@ -87,8 +87,9 @@ class ShopOrderResource extends Resource
                     ->description(fn (ShopOrder $record) => $record->source_site),
                 TextColumn::make('person.email')->label('Vevő')->searchable()
                     ->description(fn (ShopOrder $record) => $record->person?->full_name),
-                TextColumn::make('items')->label('Tételek')->wrap()
-                    ->formatStateUsing(fn ($state, ShopOrder $record) => collect($record->items)->map(fn ($i) => $i['quantity'].' × '.$i['name'])->implode(', '))
+                // Egyetlen szövegként adjuk át: tömb-állapotnál a tábla tételenként újra kiírná az egész felsorolást.
+                TextColumn::make('tetelek')->label('Tételek')->wrap()
+                    ->state(fn (ShopOrder $record) => collect($record->items)->map(fn ($i) => $i['quantity'].' × '.$i['name'])->implode(', '))
                     ->url(fn (ShopOrder $record) => ($tourId = collect($record->items)->pluck('tour_id')->filter()->first())
                         ? \App\Filament\Resources\Tours\TourResource::getUrl('edit', ['record' => $tourId]) : null),
                 TextColumn::make('kind')->label('Fajta')->badge()

@@ -40,9 +40,9 @@ class PersonResource extends Resource
 
     protected static ?int $navigationSort = 3;
 
-    protected static ?string $modelLabel = 'személy';
+    protected static ?string $modelLabel = 'vendég';
 
-    protected static ?string $pluralModelLabel = 'személyek';
+    protected static ?string $pluralModelLabel = 'vendégek';
 
     protected static ?string $navigationLabel = 'Vendégek';
 
@@ -85,7 +85,7 @@ class PersonResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make('Személy')->columns(2)->schema(static::formComponents()),
+            Section::make('Vendég')->columns(2)->schema(static::formComponents()),
             Section::make('Kajakos szint és hírlevél')->columns(3)->schema([
                 Select::make('level')->label('Szint')->options(Level::class),
                 DatePicker::make('level_updated_at')->label('Szint frissítve'),

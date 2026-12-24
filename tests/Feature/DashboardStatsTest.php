@@ -312,6 +312,24 @@ class DashboardStatsTest extends TestCase
         $this->assertTrue(PersonResource::shouldRegisterNavigation());
     }
 
+    public function test_order_list_shows_each_item_once(): void
+    {
+        $this->seed(\Database\Seeders\DemoSeeder::class);
+        $office = User::where('role', UserRole::Iroda)->firstOrFail();
+        $this->actingAs($office->refresh());
+
+        $order = $this->order('completed', 370000, now()->toDateTimeString(), null, ['woo_order_id' => 23212, 'number' => '23212', 'items' => [
+            ['product_id' => 1, 'name' => 'Donegal – Előleg', 'quantity' => 1, 'total' => 50000, 'tour_id' => null],
+            ['product_id' => 1, 'name' => 'Donegal – Túradíj 1.részlet', 'quantity' => 1, 'total' => 320000, 'tour_id' => null],
+        ]]);
+
+        $html = Livewire::test(\App\Filament\Resources\ShopOrders\Pages\ListShopOrders::class)
+            ->searchTable('23212')
+            ->assertCanSeeTableRecords([$order])
+            ->html();
+        $this->assertSame(1, substr_count($html, '1 × Donegal – Előleg, 1 × Donegal – Túradíj 1.részlet'));
+    }
+
     public function test_duplicate_page_buttons_carry_the_ids_and_mark_distinct(): void
     {
         $this->seed(\Database\Seeders\DemoSeeder::class);

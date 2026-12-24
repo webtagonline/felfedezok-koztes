@@ -41,7 +41,7 @@
                         <div class="fz-navy" style="font-size:16px; font-weight:700; line-height:1.3; letter-spacing:-0.02em; margin:4px 0 10px;">{{ $col['name'] }}</div>
                         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                             <span style="background:{{ $bg }}; color:{{ $fg }}; border-radius:10px; padding:3px 10px; font-size:13px; font-weight:700;">{{ $col['headcount'] }} fő</span>
-                            <span class="fz-muted" style="font-size:13px; font-weight:500;">min. {{ $col['minimum'] }}@if ($col['maximum']) · max. {{ $col['maximum'] }}@endif</span>
+                            @if ($col['maximum'])<span class="fz-muted" style="font-size:13px; font-weight:500;">max. {{ $col['maximum'] }}</span>@endif
                             @if ($col['tasks'] > 0)<span class="fz-chip fz-chip-warn">{{ $col['tasks'] }} teendő</span>@endif
                         </div>
                         @if ($col['minimum'] > 0)

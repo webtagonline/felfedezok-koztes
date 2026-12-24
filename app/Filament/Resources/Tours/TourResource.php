@@ -206,7 +206,7 @@ class TourResource extends Resource
                 TextColumn::make('name')->label('Túra')->searchable()->wrap()
                     ->description(fn (Tour $record) => $record->location?->name),
                 TextColumn::make('confirmed_headcount')->label('Létszám')
-                    ->state(fn (Tour $record) => $record->confirmedHeadcount().' fő (min. '.$record->minimum().')')
+                    ->state(fn (Tour $record) => $record->confirmedHeadcount().' fő')
                     ->badge()
                     ->color(fn (Tour $record) => $record->signal()->getColor()),
                 TextColumn::make('guides.name')->label('Túravezetők')->listWithLineBreaks()->placeholder('nincs kijelölve'),

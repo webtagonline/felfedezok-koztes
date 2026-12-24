@@ -89,7 +89,7 @@
                         <span class="fz-navy" style="font-weight:700;">{{ $tour['name'] }}</span>
                         <span class="fz-muted" style="font-weight:500;"> · {{ $tour['type'] }}@if ($tour['guides']) · {{ $tour['guides'] }}@endif</span>
                     </span>
-                    <span><span style="background:{{ $bg }}; color:{{ $fg }}; border-radius:10px; padding:3px 10px; font-weight:700;">{{ $tour['headcount'] }} fő</span> <span class="fz-muted" style="font-weight:500;">min. {{ $tour['minimum'] }}@if ($tour['maximum']) · max. {{ $tour['maximum'] }}@endif</span></span>
+                    <span><span style="background:{{ $bg }}; color:{{ $fg }}; border-radius:10px; padding:3px 10px; font-weight:700;">{{ $tour['headcount'] }} fő</span> @if ($tour['maximum'])<span class="fz-muted" style="font-weight:500;">max. {{ $tour['maximum'] }}</span>@endif</span>
                     <span style="text-align:right; color:#f9001f; font-weight:500;">@if ($tour['tasks'] > 0){{ $tour['tasks'] }} teendő @endif</span>
                 </a>
             @empty

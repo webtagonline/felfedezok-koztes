@@ -31,7 +31,7 @@ class TourFinanceOverview extends StatsOverviewWidget
         return [
             Stat::make('Létszám', $tour->confirmedHeadcount().($tour->capacity_max ? ' / '.$tour->capacity_max : ''))
                 ->icon('heroicon-s-user-group')
-                ->description('Minimum: '.$tour->minimum().' fő')
+                ->description($tour->signal() === \App\Enums\Signal::Zold ? 'megvan a minimum létszám' : 'még nincs meg a minimum létszám')
                 ->color($tour->signal()->getColor()),
             Stat::make('Befolyt befizetés', Money::huf($paid))->icon('heroicon-s-credit-card'),
             Stat::make('Kézi bevétel', Money::huf($manualIncome))->icon('heroicon-s-arrow-trending-up')->description('szállás, transzport, egyéb'),

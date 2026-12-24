@@ -43,8 +43,8 @@ class UpcomingToursWidget extends TableWidget
                         ? $record->confirmedHeadcount().' / '.(int) $record->capacity_max
                         : $record->confirmedHeadcount().' fő')
                     ->description(fn (Tour $record) => $record->capacity_max !== null
-                        ? 'szabad: '.max(0, (int) $record->capacity_max - $record->confirmedHeadcount()).' · minimum: '.$record->minimum()
-                        : 'nincs megadva maximum · minimum: '.$record->minimum())
+                        ? 'szabad: '.max(0, (int) $record->capacity_max - $record->confirmedHeadcount())
+                        : 'nincs megadva maximum')
                     ->badge()
                     ->color(fn (Tour $record) => $record->signal()->getColor()),
                 // Kattintásra a túra résztvevőlistája nyílik meg, azokra szűrve, akiknek hiányzik az adatlapja.

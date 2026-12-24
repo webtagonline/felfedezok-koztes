@@ -106,7 +106,7 @@ class Naptar extends Page
                     'ok' => $tour->confirmedHeadcount() >= $tour->minimum(),
                     'url' => TourResource::getUrl('edit', ['record' => $tour]),
                     'title' => $start->format('Y.m.d.').($end->gt($start) ? '–'.$end->format('m.d.') : '').' · '.$tour->name
-                        .' · '.$tour->confirmedHeadcount().' fő (min. '.$tour->minimum().($tour->capacity_max !== null ? ', max. '.$tour->capacity_max : '').')'
+                        .' · '.$tour->confirmedHeadcount().' fő'.($tour->capacity_max !== null ? ' (max. '.$tour->capacity_max.')' : '')
                         .($tour->guides->isNotEmpty() ? ' · '.$tour->guides->pluck('name')->implode(', ') : '')
                         .((int) $tour->open_tasks_count > 0 ? ' · '.$tour->open_tasks_count.' teendő' : ''),
                 ];

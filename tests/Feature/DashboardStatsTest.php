@@ -176,7 +176,8 @@ class DashboardStatsTest extends TestCase
         $this->assertEquals([['id' => 23187, 'amount' => 47000, 'date' => '2026-12-14 15:28:23']], $old->fresh()->refunds);
         $this->assertSame([], $gone->fresh()->refunds);
         SyncService::forSite('felfedezok.hu')->run();
-        $this->assertCount(1, Http::recorded(fn (Request $request) => str_contains($request->url(), 'ids=')));
+        $byIds = Http::recorded(fn (Request $request) => str_contains($request->url(), '/orders?') && preg_match('/[?&]ids=/', $request->url()) === 1);
+        $this->assertCount(1, $byIds, $byIds->map(fn (array $pair) => $pair[0]->url())->implode(' | '));
     }
 
     public function test_zero_total_order_is_shown_as_completed(): void

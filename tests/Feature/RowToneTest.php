@@ -179,7 +179,10 @@ class RowToneTest extends TestCase
             ->assertCanNotSeeTableRecords([$notHers])
             ->assertSee('Ajándékutalvány – 15000 Ft')
             ->assertSee('AJANDEK-15');
-        $this->get(\App\Filament\Resources\People\PersonResource::getUrl('edit', ['record' => $anna]))->assertOk()->assertSee('Webshop-rendelések');
+        // Az adatlap címe a vendég neve, nem az e-mail-címe.
+        $this->get(\App\Filament\Resources\People\PersonResource::getUrl('edit', ['record' => $anna]))->assertOk()
+            ->assertSee('Webshop-rendelések')
+            ->assertSee('Utalvány Anna szerkesztése');
     }
 
     public function test_duplicates_page_marks_the_record_with_the_most_registrations(): void

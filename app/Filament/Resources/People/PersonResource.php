@@ -68,6 +68,12 @@ class PersonResource extends Resource
         return $record->full_name;
     }
 
+    /** Az adatlap címe a vendég neve (ha nincs neve, az e-mail-címe), nem a puszta e-mail-cím. */
+    public static function getRecordTitle(?Model $record): string|Htmlable|null
+    {
+        return filled(trim((string) $record?->full_name)) ? $record->full_name : $record?->email;
+    }
+
     public static function getGlobalSearchResultDetails(Model $record): array
     {
         return array_filter(['E-mail' => $record->email, 'Telefon' => $record->phone]);

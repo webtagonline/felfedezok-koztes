@@ -22,6 +22,11 @@ tud ennél többet (lásd „Kapcsolható funkciók”); mind kikapcsolva telep�
 Mindkét irányban HMAC-SHA256 aláírás védi a kéréseket (közös titkos kulcs, legfeljebb 5 perces időbélyeg).
 A végpontok aláírás nélkül bejelentkezett WordPress-felhasználónak sem adnak adatot.
 
+**Miről szól egy oldal (1.2.1-től).** A köztes rendszer minden válaszában megmondja, mely értesítéseket kéri az adott
+oldaltól, a bővítmény ezt megjegyzi, és a többit el sem küldi. A túrás oldal és az angol társoldal mindenről szól;
+a bolt (explorersshop.hu) csak a rendelésekről és a hírlevélről, így a készletimport termékmentései nem terhelik
+sem a boltot, sem a köztes rendszert. Régebbi bővítménytől a nem kért értesítést a köztes rendszer eldobja.
+
 ## Kapcsolható funkciók (1.1)
 
 WooCommerce > Felfedezők híd, mind külön pipa, alapból kikapcsolva. A `wp-config.php`-ban rögzíthetők is

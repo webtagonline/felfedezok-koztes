@@ -28,6 +28,20 @@ final class HidSites
         return array_keys(array_filter(self::all(), fn ($site) => is_array($site) && ! empty($site['mirror'])));
     }
 
+    /**
+     * Mely értesítéseket kérjük az oldaltól. A túrás oldal és a társoldala mindenről szól. A bolt (explorersshop.hu)
+     * termékei és adatlapjai itt nem szerepelnek, ezért a termékmentéseiről (pl. a készletimport több ezer mentése)
+     * nem kell szólnia: csak a rendelésekről és a hírlevélről. A választ a bővítmény megjegyzi (1.2.1-től).
+     *
+     * @return list<string>
+     */
+    public static function accepts(?string $site): array
+    {
+        return self::value($site, 'tours') || self::value($site, 'mirror')
+            ? ['product', 'order', 'participants_of_order', 'participant', 'subscriber', 'campaign']
+            : ['order', 'subscriber', 'campaign'];
+    }
+
     public static function value(?string $site, string $key, mixed $default = null): mixed
     {
         return self::get($site)[$key] ?? $default;

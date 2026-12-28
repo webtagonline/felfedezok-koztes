@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Jobs\ProcessHidEvents;
 use App\Models\HidEvent;
 use App\Support\Activity;
+use App\Support\HidSites;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -17,8 +18,11 @@ class HidEventController
     public function __invoke(Request $request): JsonResponse
     {
         $site = $request->attributes->get('hid_site');
+        // Amit ettől az oldaltól nem kérünk (pl. a bolt termékmentései), azt el sem tesszük, és a naplóba sem kerül.
+        $accepts = HidSites::accepts($site);
         $events = collect($request->input('events', []))
-            ->filter(fn ($e) => is_array($e) && in_array($e['event'] ?? null, self::EVENTS, true))
+            ->filter(fn ($e) => is_array($e) && in_array($e['event'] ?? null, self::EVENTS, true)
+                && ($e['event'] === 'ping' || in_array($e['event'], $accepts, true)))
             ->take(500);
 
         $stored = 0;
@@ -53,6 +57,6 @@ class HidEventController
             ));
         }
 
-        return response()->json(['ok' => true, 'received' => $stored], 202);
+        return response()->json(['ok' => true, 'received' => $stored, 'accepts' => $accepts], 202);
     }
 }

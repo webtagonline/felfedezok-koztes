@@ -229,6 +229,8 @@ class FZHID_Settings
 
             <h2>Állapot</h2>
             <p>Elküldésre váró értesítések: <strong><?php echo (int) count($queue); ?></strong>
+                <?php $accepts = FZHID_Events::accepts(); if ($accepts) : ?><br>A köztes rendszer ettől az oldaltól ezekről kér értesítést:
+                <code><?php echo esc_html(implode(', ', $accepts)); ?></code><?php endif; ?>
                 <?php if ($last_error) : ?><br>Utolsó hiba: <code><?php echo esc_html($last_error); ?></code><?php endif; ?></p>
 
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display:inline-block;margin-right:8px">

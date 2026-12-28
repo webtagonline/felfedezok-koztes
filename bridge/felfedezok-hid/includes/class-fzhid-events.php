@@ -15,6 +15,7 @@ class FZHID_Events
     const QUEUE_OPTION = 'fzhid_queue';
     const QUEUE_LIMIT = 2000;
     const PATH = '/api/hid/events';
+    const ACCEPTS_OPTION = 'fzhid_accepts';
 
     /** @var array<string, array> */
     private static $pending = [];
@@ -59,7 +60,37 @@ class FZHID_Events
         if ($id <= 0 && $event !== 'ping') {
             return;
         }
+        // Amiről a köztes rendszer ettől az oldaltól nem kér értesítést (pl. a bolt termékmentései), azt nem küldjük.
+        $accepts = self::accepts();
+        if ($accepts !== null && $event !== 'ping' && ! in_array($event, $accepts, true)) {
+            return;
+        }
         self::$pending[$event . ':' . $id] = ['event' => $event, 'id' => $id, 'at' => gmdate('c')];
+    }
+
+    /**
+     * Mely értesítéseket kéri a köztes rendszer ettől az oldaltól: a válaszaiban küldi, itt megjegyezzük.
+     * Amíg nem tudjuk (első kapcsolat előtt, régebbi köztes rendszer), null: mindenről szólunk.
+     *
+     * @return string[]|null
+     */
+    public static function accepts()
+    {
+        $accepts = get_option(self::ACCEPTS_OPTION, null);
+
+        return is_array($accepts) && $accepts ? $accepts : null;
+    }
+
+    private static function remember_accepts($response)
+    {
+        $data = json_decode((string) wp_remote_retrieve_body($response), true);
+        if (! is_array($data) || ! isset($data['accepts']) || ! is_array($data['accepts'])) {
+            return;
+        }
+        $accepts = array_values(array_unique(array_filter(array_map('strval', $data['accepts']))));
+        if ($accepts && $accepts !== self::accepts()) {
+            update_option(self::ACCEPTS_OPTION, $accepts, false);
+        }
     }
 
     public static function order($order_id)
@@ -208,6 +239,8 @@ class FZHID_Events
         } elseif (wp_remote_retrieve_response_code($response) >= 300) {
             $error = 'HTTP ' . wp_remote_retrieve_response_code($response) . ' ' . substr(wp_remote_retrieve_body($response), 0, 200);
         } else {
+            self::remember_accepts($response);
+
             return true;
         }
 

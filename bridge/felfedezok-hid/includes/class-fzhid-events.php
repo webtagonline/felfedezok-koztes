@@ -240,11 +240,15 @@ class FZHID_Events
             $error = 'HTTP ' . wp_remote_retrieve_response_code($response) . ' ' . substr(wp_remote_retrieve_body($response), 0, 200);
         } else {
             self::remember_accepts($response);
+            // Sikeres küldés után a korábbi hiba már nem érvényes: ne maradjon kint a beállítóoldalon.
+            if (get_option('fzhid_last_error', '') !== '') {
+                delete_option('fzhid_last_error');
+            }
 
             return true;
         }
 
-        update_option('fzhid_last_error', gmdate('Y-m-d H:i') . ' – ' . $error, false);
+        update_option('fzhid_last_error', (function_exists('wp_date') ? wp_date('Y-m-d H:i') : gmdate('Y-m-d H:i')) . ' – ' . $error, false);
 
         return $error;
     }
